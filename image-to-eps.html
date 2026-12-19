@@ -293,7 +293,7 @@ button.act:disabled{opacity:.45}
       <h4>糸切りの回数を減らすには</h4>
       <p>糸切りが増えると刺しゅうの失敗率が上がります。ただし減らしすぎると糸が布の上に残ります。以下の順で試してください。</p>
       <ul>
-        <li><b>「切らずに済ませる渡り」を上げる</b>（既定1.5mm）。この長さ以下の移動は切りません。2〜3mmまでなら残る糸は短く、次の縫いで押さえられることが多い</li>
+        <li><b>「切らずに済ませる渡り」を上げる</b>（標準は2.0mm）。この長さ以下の移動は切りません。2〜3mmまでなら残る糸は短く、次の縫いで押さえられることが多い</li>
         <li><b>「最小領域」を上げる</b>。統計の「領域」が糸切り回数の下限です。細かい島が多いほど切る回数が増えるので、吸収させると減ります</li>
         <li><b>縫い角度を変える</b>。丸い形や穴のある形は0°か90°にすると激減します。斜めに走査すると穴の接線で細かく分断されるためです</li>
         <li><b>色をまとめる</b>。縫う順パネルで似た色を1色にすると、糸替えの回数ごと減ります</li>
@@ -357,6 +357,7 @@ button.act:disabled{opacity:.45}
       <button data-p="std">標準</button>
       <button data-p="bold">太い線</button>
       <button data-p="flat">塗りだけ</button>
+      <button data-p="old">旧標準</button>
       <p class="note" id="presetNote"></p>
     </div>
     <div class="body">
@@ -374,6 +375,8 @@ button.act:disabled{opacity:.45}
           <option value="length">長い渡りだけ切る</option>
           <option value="color">色を変えるときだけ切る</option>
         </select></div>
+      <div class="row"><span class="lb">留め縫い<small>糸の始めと終わりに0.3mmの返し縫いを入れて、ほつれを防ぐ（書き出しにだけ入る）</small></span>
+        <label class="sw"><input type="checkbox" id="pLock" checked><i></i></label></div>
       <div class="row"><span class="lb">回り道の上限<small>下地と輪郭のみ。糸を切る代わりに形の中を走って移動する。本縫いは表に出るので回り道しない</small></span>
         <input type="range" id="pDetour" min="0" max="80" step="5" value="35"><span class="val" id="vDetour"></span></div>
       <div class="row"><span class="lb">切らずに済ませる渡り<small>これ以下の移動は糸を切らない。糸切りの回数を減らせる</small></span>
@@ -453,7 +456,7 @@ button.act:disabled{opacity:.45}
       <div class="row"><span class="lb">線とみなす最大幅<small>「自動」のとき、これより太い所は塗りに回す</small></span>
         <input type="range" id="pESatMax" min="1" max="12" step="0.5" value="8"><span class="val" id="vESatMax"></span></div>
       <div class="row"><span class="lb">サテンのピッチ</span>
-        <input type="range" id="pEPitch" min="0.2" max="0.8" step="0.05" value="0.4"><span class="val" id="vEPitch"></span></div>
+        <input type="range" id="pEPitch" min="0.2" max="0.8" step="0.01" value="0.4"><span class="val" id="vEPitch"></span></div>
       <div class="row"><span class="lb">ランニングの針目</span>
         <input type="range" id="pERun" min="0.8" max="3.5" step="0.1" value="2"><span class="val" id="vERun"></span></div>
       <div class="row"><span class="lb">細すぎる線</span>
@@ -528,7 +531,7 @@ button.act:disabled{opacity:.45}
       <div class="row"><span class="lb">線とみなす最大幅<small>これより太い所は線をやめて塗りに回す</small></span>
         <input type="range" id="pSatMax" min="1" max="10" step="0.5" value="3"><span class="val" id="vSatMax"></span></div>
       <div class="row"><span class="lb">サテンのピッチ</span>
-        <input type="range" id="pPitch" min="0.2" max="0.7" step="0.05" value="0.35"><span class="val" id="vPitch"></span></div>
+        <input type="range" id="pPitch" min="0.2" max="0.7" step="0.01" value="0.35"><span class="val" id="vPitch"></span></div>
       <div class="row"><span class="lb">ランニングの針目</span>
         <input type="range" id="pRun" min="0.8" max="3" step="0.1" value="1.4"><span class="val" id="vRun"></span></div>
       <div class="row"><span class="lb">細すぎる線<small>元絵より細い線をどう扱うか</small></span>
@@ -623,7 +626,7 @@ bindRange("#pEMinW","eMinW",v=>v.toFixed(2)+"mm");
 bindRange("#pEMinL","eMinL",v=>v.toFixed(1)+"mm");
 bindRange("#pESmooth","eSmooth",v=>v+"回");
 const chk=(id,key)=>{const e=$(id);const u=()=>P[key]=e.checked;e.addEventListener("change",u);u();};
-chk("#pPca","pca"); chk("#pCover","cover"); chk("#pClipEdge","clipEdge"); chk("#pULC","ulContour"); chk("#pExt","extend"); chk("#pERect","edgeRect"); chk("#pTxtCut","txtCut"); chk("#pUL","underlay"); chk("#pUseLine","useLine");
+chk("#pLock","lock"); chk("#pPca","pca"); chk("#pCover","cover"); chk("#pClipEdge","clipEdge"); chk("#pULC","ulContour"); chk("#pExt","extend"); chk("#pERect","edgeRect"); chk("#pTxtCut","txtCut"); chk("#pUL","underlay"); chk("#pUseLine","useLine");
 {const e=$("#pBg");const u=()=>P.bgMode=e.value;e.addEventListener("change",u);u();}
 {const e=$("#pUnder");const u=()=>P.underMode=e.value;e.addEventListener("change",u);u();}
 {const e=$("#pEdgeMode");const u=()=>P.edgeMode=e.value;e.addEventListener("change",u);u();}
@@ -643,35 +646,38 @@ chk("#pPca","pca"); chk("#pCover","cover"); chk("#pClipEdge","clipEdge"); chk("#
 $("#pPpm").addEventListener("change",e=>P.ppm=parseInt(e.target.value)); P.ppm=10;
 
 /* ---------------- presets ---------------- */
+/* 行間・針目・サテンのピッチは、市販ソフト系PESの実測値（約0.22mm / 4.0mm / 0.21mm）に合わせてある */
 const BASE={
   pSize:90, pPpm:"10", pK:8,
-  pTrimPol:"all", pKeep:2.0, pDetour:35, pTrim:5, pCover:false,
+  pTrimPol:"all", pLock:true, pKeep:2.0, pDetour:35, pTrim:5, pCover:false,
   pBg:"outside", pBgFill:"#ffffff",
-  pDens:0.18, pLen:2.5, pAng:45, pPca:false, pMinA:1.0, pMinFW:0.4, pSm:1,
+  pDens:0.22, pLen:4.0, pAng:45, pPca:false, pMinA:1.0, pMinFW:0.4, pSm:1,
   pUnder:"dissolve", pUL:true, pULC:true, pULIn:0.6, pULMin:4,
   pTxtFont:"system-ui, -apple-system, sans-serif", pTxtW:"700", pTxtSize:12, pTxtLS:0,
   pTxtX:0, pTxtY:30, pTxtRot:0, pTxtCol:"#1b1a3a", pTxtMode:"auto", pTxtMax:5, pTxtCut:false,
-  pUseLine:true, pLTh:140, pSatW:1.1, pSatMax:3, pPitch:0.35, pRun:1.4,
+  pUseLine:true, pLTh:140, pSatW:1.1, pSatMax:3, pPitch:0.22, pRun:1.4,
   pThinMode:"grow", pExt:true, pMinSW:0.7, pMinW:0.15, pMinL:0.8, pSmooth:1,
   pEdgeMode:"fill", pEdgeCol:"edge", pEdgeHex:"#1b1a3a", pClipEdge:true, pERect:true,
-  pETh:140, pESatW:1.5, pESatMax:8, pEPitch:0.4, pERun:2, pEThinMode:"grow",
+  pETh:140, pESatW:1.5, pESatMax:8, pEPitch:0.22, pERun:2, pEThinMode:"grow",
   pEMinSW:1.0, pEMinW:0.3, pEMinL:2, pESmooth:2
 };
 const PRESETS={
-  fine:{v:{pPpm:"12", pDens:0.15, pLen:2.2, pMinA:0.4, pMinFW:0.3, pSm:0, pKeep:1.5,
-           pSatW:0.8, pSatMax:2.2, pPitch:0.28, pRun:1.0, pMinSW:0.55,
+  fine:{v:{pPpm:"12", pDens:0.20, pLen:3.0, pMinA:0.4, pMinFW:0.3, pSm:0, pKeep:1.5,
+           pSatW:0.8, pSatMax:2.2, pPitch:0.22, pRun:1.0, pMinSW:0.55,
            pMinW:0.08, pMinL:0.4, pSmooth:0, pLTh:180,
            pULIn:0.5, pULMin:3, pEMinSW:0.8, pESatW:1.2},
         note:"細いペン画や小さい顔向け。解像度を上げて短い線も拾う。重くなり、糸切りも少し増える。"},
   std:{v:{},
         note:"標準。線画と枠線を分けて渡す前提。迷ったらここから。"},
-  bold:{v:{pDens:0.20, pLen:2.8, pMinA:2.0, pMinFW:0.5, pSm:2, pKeep:2.5,
-           pSatW:1.5, pSatMax:4.5, pPitch:0.4, pRun:2.0, pMinSW:0.9,
+  bold:{v:{pDens:0.22, pLen:4.0, pMinA:2.0, pMinFW:0.5, pSm:2, pKeep:2.5,
+           pSatW:1.5, pSatMax:4.5, pPitch:0.24, pRun:2.0, pMinSW:0.9,
            pMinW:0.35, pMinL:2.0, pSmooth:2, pLTh:120,
            pULIn:0.8, pULMin:6, pEMinSW:1.3, pESatW:2.0},
         note:"太い主線やベタの多い絵向け。細かい島を吸収するので糸切りがいちばん少ない。"},
-  flat:{v:{pUseLine:false, pSm:2, pMinA:1.5, pMinFW:0.5, pDens:0.20, pKeep:2.5},
-        note:"線を縫わず塗りだけで表現する。線画レイヤーがない絵に。"}
+  flat:{v:{pUseLine:false, pSm:2, pMinA:1.5, pMinFW:0.5, pKeep:2.5},
+        note:"線を縫わず塗りだけで表現する。線画レイヤーがない絵に。"},
+  old:{v:{pDens:0.18, pLen:2.5, pPitch:0.35, pEPitch:0.4},
+        note:"調整前の標準と同じ密度と針目。縫い比べ用。"}
 };
 function applyPreset(name){
   const p=PRESETS[name]; if(!p)return;
@@ -2119,7 +2125,7 @@ async function generate(){
       }
       if(CO.underlay && P.ulContour && c.n>=ulPx*5){
         const anchor = pre.length ? pre[0].stitches[0] : (f.stitches.length>2?f.stitches[0]:tail());
-        const cr=contourRun(comp,c.id,W,H,box,ppm,P.ulInset,Math.max(1.5,P.maxLen*0.8),anchor);
+        const cr=contourRun(comp,c.id,W,H,box,ppm,P.ulInset,Math.min(2.0,Math.max(1.5,P.maxLen*0.8)),anchor);
         if(cr){
           const o=orientUnderlay(cr,anchor||cr.stitches[0]);
           pre.unshift({type:"contour",color:pal[col],colorIdx:col,region:reg,stitches:o.stitches,jumps:o.jumps});
@@ -2206,7 +2212,7 @@ async function generate(){
           }
           if(P.underlay && P.ulContour && c.n>=ulPx2*5){
             const anchor=pre2.length?pre2[0].stitches[0]:(f.stitches.length>2?f.stitches[0]:tail2());
-            const cr=contourRun(L.comp,c.id,W,H,box,ppm,P.ulInset,Math.max(1.5,P.maxLen*0.8),anchor);
+            const cr=contourRun(L.comp,c.id,W,H,box,ppm,P.ulInset,Math.min(2.0,Math.max(1.5,P.maxLen*0.8)),anchor);
             if(cr){
               const o=orientUnderlay(cr,anchor||cr.stitches[0]);
               pre2.unshift({type:"contour",color:edgeColor,colorIdx:-2,region:"e"+c.id,
@@ -2568,13 +2574,34 @@ function writePES(name){
     u8(0x80|flag|((x>>8)&0x0F)); u8(x&0xFF);
   };
   let cx=0,cy=0,cc=0;
-  for(const c of cmds){
-    if(c.type==="color"){ u8(0xFE); u8(0xB0); u8(cc%2===0?2:1); cc++; continue; }
-    if(c.type==="trim"){ enc(0,0x40); enc(0,0x40); continue; }
-    const flag = c.type==="jump" ? 0x20 : 0;
-    enc(c.x-cx,flag); enc(c.y-cy,flag);
+  // PECの移動は2種類。0x20=糸を切って移動、0x10=切らずに移動
+  let cut=false, fresh=true, dir=null;      // fresh=新しい糸で縫い始める所
+  const st=(dx,dy)=>{ enc(dx,0); enc(dy,0); };
+  const lock=(dx,dy)=>{                     // 0.3mm進んで戻る留め縫い
+    const L=Math.hypot(dx,dy); if(!P.lock||L<1) return;
+    const k=Math.min(3,L)/L, a=Math.round(dx*k), b=Math.round(dy*k);
+    if(a||b){ st(a,b); st(-a,-b); }
+  };
+  const tieOff=()=>{ if(dir) lock(-dir[0],-dir[1]); dir=null; };
+  for(let i=0;i<cmds.length;i++){
+    const c=cmds[i];
+    if(c.type==="color"){ tieOff(); u8(0xFE); u8(0xB0); u8(cc%2===0?2:1); cc++; fresh=true; continue; }
+    if(c.type==="trim"){ tieOff(); cut=true; fresh=true; continue; }
+    const dx=c.x-cx, dy=c.y-cy;
     cx=c.x; cy=c.y;
+    if(c.type==="jump"){
+      if(!cut && !fresh && !dx && !dy) continue;
+      const flag=cut?0x20:0x10;
+      enc(dx,flag); enc(dy,flag);
+      st(0,0);                              // 移動先に針を落としてから縫い始める
+      if(fresh){ const n=cmds.slice(i+1,i+6).find(q=>q.type!=="stitch"||Math.hypot(q.x-cx,q.y-cy)>=1);
+        if(n&&n.type==="stitch") lock(n.x-cx,n.y-cy); }
+      cut=false; fresh=false; continue;
+    }
+    st(dx,dy);
+    if(Math.hypot(dx,dy)>=1) dir=[dx,dy];
   }
+  tieOff();
   u8(0xFF);
 
   // サムネイル（本体＋色ごと）
@@ -2645,7 +2672,7 @@ function exportPES(){
 }
 
 /* ---------------- 設定の入出力 ---------------- */
-const CFG_IDS=["pSize","pPpm","pK","pTrim","pKeep","pDetour","pTrimPol","pBg","pBgFill","pCover",
+const CFG_IDS=["pSize","pPpm","pK","pTrim","pKeep","pDetour","pTrimPol","pLock","pBg","pBgFill","pCover",
   "pDens","pLen","pAng","pPca","pMinA","pMinFW","pSm","pUnder","pUL","pULC","pULIn","pULMin",
   "pEdgeMode","pEdgeCol","pEdgeHex","pClipEdge","pERect","pETh","pESatW","pESatMax","pEPitch","pERun",
   "pEThinMode","pEMinSW","pEMinW","pEMinL","pESmooth",
