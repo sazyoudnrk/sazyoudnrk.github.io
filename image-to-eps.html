@@ -563,7 +563,7 @@ button.act:disabled{opacity:.45}
 
 <script>
 "use strict";
-const APP_VERSION="1.2", APP_DATE="2026-12-20";   // 更新したらここを変える
+const APP_VERSION="1.3", APP_DATE="2026-12-20";   // 更新したらここを変える
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const tick=()=>new Promise(r=>setTimeout(r,0));
 $("#ver").textContent="v"+APP_VERSION; $("#ver").title=APP_DATE;
@@ -1199,7 +1199,7 @@ function scanFill(comp,compId,W,H,box,angleDeg,spacingMm,maxLenMm,startPt,allowR
     }
   }
 
-  const seen=new Uint8Array(nodes.length), order=[];
+  const seen=new Uint8Array(nodes.length), order=[], freshAt=[];
   const XY0=(t,p)=>[toMM(t*ca-p*sa), toMM(t*sa+p*ca)];
   const nearEnd=(i,pt)=>{
     const a2=XY0(nodes[i].t0,nodes[i].p), b2=XY0(nodes[i].t1,nodes[i].p);
@@ -1218,8 +1218,10 @@ function scanFill(comp,compId,W,H,box,angleDeg,spacingMm,maxLenMm,startPt,allowR
       if(d<bd){bd=d;s=i;}
     }
     if(s<0)break;
-    const chain=[], fresh=[];
-    seen[s]=1; chain.push(s); fresh.push(true);
+    // 深さ優先の木を作り、枝は「縫わずに奥まで行って縫いながら戻る」、
+    // いちばん大きい枝だけ最後に縫い進む。移動の糸は必ずあとから縫う面の下に隠れる
+    const kids=new Map(), dfs=[s], size=new Map();
+    seen[s]=1; kids.set(s,[]);
     const stack=[[s,0]];
     while(stack.length){
       const top=stack[stack.length-1];
@@ -1227,15 +1229,31 @@ function scanFill(comp,compId,W,H,box,angleDeg,spacingMm,maxLenMm,startPt,allowR
       while(top[1]<nodes[top[0]].adj.length){
         const v=nodes[top[0]].adj[top[1]++];
         if(seen[v])continue;
-        seen[v]=1; chain.push(v); fresh.push(true); stack.push([v,0]); moved=true; break;
+        seen[v]=1; kids.set(v,[]); kids.get(top[0]).push(v); dfs.push(v); stack.push([v,0]); moved=true; break;
       }
-      if(!moved){ stack.pop(); if(stack.length){ chain.push(stack[stack.length-1][0]); fresh.push(false); } }
+      if(!moved) stack.pop();
     }
-    // 最後の未縫い区間より後ろの戻りは無駄なので捨てる
-    let last=chain.length-1;
-    while(last>0 && !fresh[last]) last--;
+    for(let i=dfs.length-1;i>=0;i--) size.set(dfs[i],kids.get(dfs[i]).reduce((a,v)=>a+size.get(v),1));
     chainStart.push(order.length);
-    for(let i=0;i<=last;i++) order.push(chain[i]);
+    const visit=(u,f)=>{ order.push(u); freshAt.push(f); };
+    const branch=(root)=>{                  // 奥まで行って、縫いながら根元へ戻る
+      const st2=[[root,0]]; visit(root,false);
+      while(st2.length){
+        const top=st2[st2.length-1], ks=kids.get(top[0]);
+        if(top[1]<ks.length){ const v=ks[top[1]++]; st2.push([v,0]); visit(v,false); }
+        else {
+          if(order[order.length-1]===top[0]&&!freshAt[freshAt.length-1]) freshAt[freshAt.length-1]=true;
+          else visit(top[0],true);
+          st2.pop();
+          if(st2.length && st2[st2.length-1][1]<kids.get(st2[st2.length-1][0]).length) visit(st2[st2.length-1][0],false);
+        }
+      }
+    };
+    for(let u=s;u!==undefined;){
+      const ks=kids.get(u).slice().sort((a,b)=>size.get(a)-size.get(b)), main=ks.pop();
+      for(const v of ks){ visit(u,false); branch(v); }
+      visit(u,true); u=main;
+    }
     here=mid(order[order.length-1]);
   }
 
@@ -1274,19 +1292,35 @@ function scanFill(comp,compId,W,H,box,angleDeg,spacingMm,maxLenMm,startPt,allowR
     for(const p of seg) stitches.push(p);
   };
 
-  const sewn=new Uint8Array(nodes.length);
+  // 移動中の点をためておき、形の中に収まる範囲で長めの針目にまとめる
+  let pend=[];
+  const flush=()=>{
+    while(pend.length){
+      let k=0;
+      if(stitches.length){
+        const a2=stitches[stitches.length-1];
+        for(let i=pend.length-1;i>0;i--){
+          const b2=pend[i], d=Math.hypot(b2[0]-a2[0],b2[1]-a2[1]);
+          if(d>2.5)continue;
+          const m=Math.max(2,Math.ceil(d*ppm)); let ok=true;
+          for(let t=1;t<m;t++) if(!inside2(a2[0]+(b2[0]-a2[0])*t/m,a2[1]+(b2[1]-a2[1])*t/m)){ok=false;break;}
+          if(ok){k=i;break;}
+        }
+      }
+      push([pend[k]]); pend=pend.slice(k+1);
+    }
+  };
   const chainSet=new Set(chainStart);
   let curT=null, prevNode=null;
   for(let oi=0;oi<order.length;oi++){
     const u=order[oi], nd=nodes[u];
     if(oi>0 && chainSet.has(oi)){
       // ここから別の塊。形の中を通れるかどうかは push が実際の経路で判定する
-      curT=null; prevNode=null;
+      flush(); curT=null; prevNode=null;
     }
     let A,B,seg;
-    const isFresh=!sewn[u];
+    const isFresh=freshAt[oi];
     if(isFresh){
-      sewn[u]=1;
       if(nd.short){ A=B=(nd.t0+nd.t1)/2; }
       else{
         // 入口（前の針）と出口（次の区間）の両方が近くなる向きを選ぶ
@@ -1301,16 +1335,19 @@ function scanFill(comp,compId,W,H,box,angleDeg,spacingMm,maxLenMm,startPt,allowR
         else {A=nd.t1;B=nd.t0;}
       }
     } else {
-      A=B=curT===null?nd.t0:Math.max(nd.t0,Math.min(nd.t1,curT));
+      const t0=curT!==null?curT:startPt?((startPt[0]+S.sizeMm/2)*ca+(startPt[1]+S.sizeMm/2)*sa)*ppm:nd.t0;
+      A=B=Math.max(nd.t0,Math.min(nd.t1,t0));
     }
 
     // 前の区間の上を伝って移動する。こうすると渡りが必ず形の中に収まる
     if(prevNode && prevNode!==nd){
       const tw=Math.max(prevNode.t0,Math.min(prevNode.t1,A));
-      if(curT===null || Math.abs(tw-curT)>0.3*ppm) push([XY(tw,prevNode.p)]);
+      if(curT===null || Math.abs(tw-curT)>0.3*ppm) pend.push(XY(tw,prevNode.p));
     }
 
-    if(!isFresh || A===B){
+    if(!isFresh){ pend.push(XY(A,nd.p)); curT=B; prevNode=nd; continue; }
+    flush();
+    if(A===B){
       seg=[XY(A,nd.p)];
     } else {
       // 針を落とす位置は、図案全体で共通の格子に乗せて1行ごとに3割ずつずらす（タタミ縫い）。
