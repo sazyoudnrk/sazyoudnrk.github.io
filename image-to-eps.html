@@ -184,6 +184,7 @@ button.act:disabled{opacity:.45}
 
 <header>
   <h1>PP1 パンチ</h1>
+  <span class="sub" id="ver" style="white-space:nowrap"></span>
   <span class="sub">画像 → 刺しゅうステッチ</span>
   <button id="helpBtn" style="margin-left:auto;background:rgba(255,255,255,.16);border:0;color:#f4f1e8;font-family:inherit;font-size:12.5px;padding:5px 11px;border-radius:7px">使い方</button>
 </header>
@@ -562,8 +563,10 @@ button.act:disabled{opacity:.45}
 
 <script>
 "use strict";
+const APP_VERSION="1.2", APP_DATE="2026-12-20";   // 更新したらここを変える
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const tick=()=>new Promise(r=>setTimeout(r,0));
+$("#ver").textContent="v"+APP_VERSION; $("#ver").title=APP_DATE;
 let statTO;
 function say(t){const e=$("#status");e.textContent=t;e.classList.add("on");clearTimeout(statTO);
   statTO=setTimeout(()=>e.classList.remove("on"),1400);}
@@ -1310,14 +1313,16 @@ function scanFill(comp,compId,W,H,box,angleDeg,spacingMm,maxLenMm,startPt,allowR
     if(!isFresh || A===B){
       seg=[XY(A,nd.p)];
     } else {
-      const lenMm=Math.abs(B-A)/ppm;
-      const n=Math.max(1,Math.ceil(lenMm/maxLenMm));
-      seg=[];
-      for(let i=0;i<=n;i++){
-        let t=A+(B-A)*(i/n);
-        if(i>0&&i<n) t+=(Math.random()-0.5)*0.5*ppm;  // 継ぎ目の筋を散らす
-        seg.push(XY(t,nd.p));
-      }
+      // 針を落とす位置は、図案全体で共通の格子に乗せて1行ごとに3割ずつずらす（タタミ縫い）。
+      // 行の長さを等分すると、針穴が輪郭と同じ形に並んで波状の筋になる
+      const g=maxLenMm*ppm, edge=Math.min(0.5,maxLenMm*0.2)*ppm;
+      const lo=Math.min(A,B), hi=Math.max(A,B), ph=((nd.row*0.3)%1)*g;
+      const mids=[];
+      for(let t=Math.ceil((lo+edge-ph)/g)*g+ph; t<=hi-edge; t+=g) mids.push(t);
+      if(B<A) mids.reverse();
+      seg=[XY(A,nd.p)];
+      for(const t of mids) seg.push(XY(t,nd.p));
+      seg.push(XY(B,nd.p));
     }
     push(seg);
     curT=B; prevNode=nd;
@@ -2684,7 +2689,7 @@ function exportConfig(){
     const el=$("#"+id); if(!el)continue;
     v[id]= el.type==="checkbox" ? el.checked : el.value;
   }
-  const data={app:"pp1-punch",version:1,saved:new Date().toISOString(),
+  const data={app:"pp1-punch",version:1,appVersion:APP_VERSION,saved:new Date().toISOString(),
     params:v, trimByColor:[...S.trimByColor.entries()]};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
   const a=document.createElement("a");
