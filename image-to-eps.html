@@ -174,7 +174,13 @@ canvas#pv{width:100%;height:100%;display:block}
 .presets button.on{background:var(--indigo);border-color:var(--indigo-d);color:#fff;font-weight:600}
 .presets .note{font-size:11.5px;color:var(--ink-2);width:100%;margin:2px 0 0;line-height:1.45}
 .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px}
-.pal{width:38px;height:38px;border-radius:7px;border:1px solid rgba(0,0,0,.18)}
+.pal{width:42px;height:42px;border-radius:7px;border:1px solid rgba(0,0,0,.18);position:relative;padding:0;cursor:pointer}
+.pal.lock{outline:2.5px solid var(--indigo);outline-offset:1px}
+.pal.lock::after{content:"🔒";position:absolute;right:-5px;bottom:-5px;font-size:12px;line-height:18px;width:18px;height:18px;
+  background:#fff;border:1px solid var(--line);border-radius:9px;text-align:center}
+.pal.none{opacity:.45}
+.canvaswrap.pick canvas{touch-action:none;cursor:crosshair}
+#pickBtn.on{background:var(--thread);font-weight:600}
 .hint{font-size:12px;color:var(--ink-2);margin:6px 0 0;line-height:1.5}
 
 #status{
@@ -253,13 +259,18 @@ canvas#pv{width:100%;height:100%;display:block}
           <button data-q="std">標準</button>
           <button data-q="less">もっと削る</button>
         </div>
-        <input type="hidden" id="pQMode" value="std">
         <p class="hint" id="qHint"></p></div>
       <div class="row"><span class="lb">色数の上限<small>多いほど糸替えが増える</small></span>
-        <input type="range" id="pK" min="2" max="14" step="1" value="8"><span class="val" id="vK"></span></div>
+        <input type="range" id="pK" min="2" max="20" step="1" value="8"><span class="val" id="vK"></span></div>
+      <div class="row"><span class="lb">似た色をまとめる<small>上げると、影と地の色などが1色になる</small></span>
+        <input type="range" id="pQGap" min="4" max="60" step="1" value="18"><span class="val" id="vQGap"></span></div>
+      <div class="row"><span class="lb">残す最小の広さ<small>下げると、小さい差し色も残る</small></span>
+        <input type="range" id="pQMin" min="0.1" max="12" step="0.1" value="1.5"><span class="val" id="vQMin"></span></div>
+      <div class="row" style="display:block"><span class="lb">パレット</span>
       <div class="chips" id="chips"></div>
       <p class="hint" id="palHint">画像を選ぶと、減色した色がここに並ぶ。</p>
-      <div class="ordact"><button id="btnQ">減色をやり直す</button></div>
+      </div>
+      <div class="ordact"><button id="btnQ">減色し直す</button><button id="pickBtn">絵から色を拾って固定</button></div>
     </div>
   </section>
   <section class="tabp" data-t="base" role="tabpanel" hidden>
@@ -523,6 +534,8 @@ canvas#pv{width:100%;height:100%;display:block}
       <p>プレビューの下の<b>戻す／やり直す</b>で、設定・色の指定・縫う順・画像の差し替えを行き来できます（最大60手。ページを閉じると消えます）。</p>
       <p>プレビューは上に固定されています。下のタブで設定を変えると、少し待って自動で作り直します。重いときは右上の<b>自動</b>を切り、変え終わってから<b>生成</b>を押してください。</p>
 
+      <p>残したい色が消えるときは、「画像・減色」タブで<b>絵から色を拾って固定</b>します。パレットの色はタップで固定でき、固定した色は<b>残りを減色し直す</b>を押しても変わりません。</p>
+
       <h4>3. プリセット</h4>
       <p><b>繊細な線</b>は細いペン画や小さい顔向け。<b>太い線</b>は太い主線やベタが多い絵向け。<b>塗りだけ</b>は線を縫きません。迷ったら<b>標準</b>から。</p>
 
@@ -590,7 +603,7 @@ canvas#pv{width:100%;height:100%;display:block}
 
 <script>
 "use strict";
-const APP_VERSION="1.6.1", APP_DATE="2026-12-20";   // 更新したらここを変える
+const APP_VERSION="1.7", APP_DATE="2026-12-20";   // 更新したらここを変える
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const tick=()=>new Promise(r=>setTimeout(r,0));
 $("#ver").textContent="v"+APP_VERSION; $("#ver").title=APP_DATE;
@@ -605,7 +618,7 @@ const S={
   W:0,H:0,ppm:8,sizeMm:90,
   idx:null,            // Int32Array palette index per px  (-1 = 背景)
   pal:[],              // [[r,g,b],...]
-  lineSet:new Set(), skipSet:new Set(), offKeys:new Set(), offGroups:[],
+  lineSet:new Set(), skipSet:new Set(), offKeys:new Set(), offGroups:[], locks:[], seed:0, picking:false,
   lineMask:null, edgeMask:null,
   blocks:[], stats:null, groups:[], hi:null, lineStats:null, viewMode:"thread", trimByColor:new Map(), selByColor:new Set(), colorOpt:new Map(), cfgOpen:null, threadOpen:null, threadFix:new Map(),
   srcCanvas:null
@@ -620,6 +633,8 @@ function bindRange(id,key,fmt){
 }
 bindRange("#pSize","sizeMm",v=>v+"mm");
 bindRange("#pK","k",v=>v+"色");
+bindRange("#pQGap","qGap",v=>v);
+bindRange("#pQMin","qMin",v=>v.toFixed(1)+"mm²");
 bindRange("#pTrim","trimAt",v=>v.toFixed(1)+"mm");
 bindRange("#pKeep","keepUnder",v=>v.toFixed(1)+"mm");
 bindRange("#pDetour","detour",v=>v?v+"mm":"しない");
@@ -673,14 +688,18 @@ chk("#pLock","lock"); chk("#pPca","pca"); chk("#pCover","cover"); chk("#pClipEdg
 {const e=$("#pTrimPol");const u=()=>{P.trimPolicy=e.value; S.trimByColor.clear();
    if(S.blocks&&S.blocks.length&&S.lineStats) applyOrder();};
  e.addEventListener("change",u); P.trimPolicy=e.value;}
-{const e=$("#pQMode"), note={
-   keep:"小さくても目立つ色（頬、瞳、差し色など）を優先して残す。輪郭のにじみは色として数えない。",
-   std:"面積の広い色を中心にまとめる。",
-   less:"似た色と、ごく狭い色をまとめる。糸替えを減らしたいときに。"};
- const u=()=>{ if(!note[e.value]) e.value="std"; P.qMode=e.value;
-   $$("#qSeg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.q===e.value)); $("#qHint").textContent=note[e.value]; };
- e.addEventListener("input",u); e.addEventListener("change",u); u();
- $$("#qSeg button").forEach(b=>b.addEventListener("click",()=>{ e.value=b.dataset.q; u(); schedule(60); }));}
+/* 減色のしかた＝下の2本のスライダーに値を入れるプリセット [まとめる強さ, 最小の広さ] */
+const QSET={keep:[9,0.3],std:[18,1.5],less:[40,8]};
+{const note={
+   keep:"小さい差し色や、淡い影も残す。",
+   std:"はっきり違う色を残し、にじみや近い影はまとめる。",
+   less:"似た色と狭い色をまとめる。糸替えを減らしたいときに。"};
+ const u=()=>{ const m=Object.keys(QSET).find(q=>QSET[q][0]===P.qGap&&QSET[q][1]===P.qMin);
+   $$("#qSeg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.q===m)); $("#qHint").textContent=m?note[m]:"手動で調整中。ボタンを押すと、おすすめの値に戻る。"; };
+ ["#pQGap","#pQMin"].forEach(id=>$(id).addEventListener("input",u)); u();
+ $$("#qSeg button").forEach(b=>b.addEventListener("click",()=>{
+   ["#pQGap","#pQMin"].forEach((id,i)=>{ const x=$(id); x.value=QSET[b.dataset.q][i]; x.dispatchEvent(new Event("input")); });
+   schedule(60); }));}
 $("#pPpm").addEventListener("change",e=>P.ppm=parseInt(e.target.value)); P.ppm=10;
 
 /* ---------------- presets ---------------- */
@@ -808,79 +827,6 @@ function buildLineMask(imd,th){
     m[i]= lum<th ? 1 : 0;
   }
   return m;
-}
-
-/* ---------------- k-means (Lab) ---------------- */
-function quantize(imd, k, skip){
-  const n=imd.width*imd.height, d=imd.data;
-  const valid=[];
-  for(let i=0;i<n;i++){
-    if(d[i*4+3]<128) continue;      // 縮小で生じる半透明のフチを拾わない
-    if(skip && skip[i]) continue;
-    valid.push(i);
-  }
-  if(!valid.length) return {idx:new Int32Array(n).fill(-1), pal:[]};
-  const lab=new Float32Array(valid.length*3);
-  for(let j=0;j<valid.length;j++){
-    const i=valid[j];
-    const L=rgb2lab(d[i*4],d[i*4+1],d[i*4+2]);
-    lab[j*3]=L[0];lab[j*3+1]=L[1];lab[j*3+2]=L[2];
-  }
-  // sample for centroid fitting
-  const stride=Math.max(1,Math.floor(valid.length/20000));
-  const samp=[]; for(let j=0;j<valid.length;j+=stride) samp.push(j);
-  // k-means++ init
-  const C=new Float32Array(k*3);
-  let seed=samp[(Math.random()*samp.length)|0];
-  C[0]=lab[seed*3];C[1]=lab[seed*3+1];C[2]=lab[seed*3+2];
-  const dist=new Float32Array(samp.length).fill(1e9);
-  for(let c=1;c<k;c++){
-    let tot=0;
-    for(let s=0;s<samp.length;s++){
-      const j=samp[s];
-      const dx=lab[j*3]-C[(c-1)*3],dy=lab[j*3+1]-C[(c-1)*3+1],dz=lab[j*3+2]-C[(c-1)*3+2];
-      const dd=dx*dx+dy*dy+dz*dz;
-      if(dd<dist[s])dist[s]=dd;
-      tot+=dist[s];
-    }
-    let r=Math.random()*tot, pick=samp[0];
-    for(let s=0;s<samp.length;s++){r-=dist[s];if(r<=0){pick=samp[s];break;}}
-    C[c*3]=lab[pick*3];C[c*3+1]=lab[pick*3+1];C[c*3+2]=lab[pick*3+2];
-  }
-  // lloyd
-  const sum=new Float64Array(k*3), cnt=new Int32Array(k);
-  for(let it=0;it<14;it++){
-    sum.fill(0);cnt.fill(0);
-    for(const j of samp){
-      let best=0,bd=1e18;
-      for(let c=0;c<k;c++){
-        const dx=lab[j*3]-C[c*3],dy=lab[j*3+1]-C[c*3+1],dz=lab[j*3+2]-C[c*3+2];
-        const dd=dx*dx+dy*dy+dz*dz;
-        if(dd<bd){bd=dd;best=c;}
-      }
-      sum[best*3]+=lab[j*3];sum[best*3+1]+=lab[j*3+1];sum[best*3+2]+=lab[j*3+2];cnt[best]++;
-    }
-    for(let c=0;c<k;c++) if(cnt[c]){C[c*3]=sum[c*3]/cnt[c];C[c*3+1]=sum[c*3+1]/cnt[c];C[c*3+2]=sum[c*3+2]/cnt[c];}
-  }
-  // assign all + average true rgb per cluster
-  const idx=new Int32Array(n).fill(-1);
-  const rs=new Float64Array(k),gs=new Float64Array(k),bs=new Float64Array(k),cs=new Int32Array(k);
-  for(let j=0;j<valid.length;j++){
-    let best=0,bd=1e18;
-    for(let c=0;c<k;c++){
-      const dx=lab[j*3]-C[c*3],dy=lab[j*3+1]-C[c*3+1],dz=lab[j*3+2]-C[c*3+2];
-      const dd=dx*dx+dy*dy+dz*dz;
-      if(dd<bd){bd=dd;best=c;}
-    }
-    const i=valid[j]; idx[i]=best;
-    rs[best]+=d[i*4];gs[best]+=d[i*4+1];bs[best]+=d[i*4+2];cs[best]++;
-  }
-  // drop empty clusters, remap
-  const map=new Int32Array(k).fill(-1); const pal=[];
-  for(let c=0;c<k;c++) if(cs[c]>0){ map[c]=pal.length;
-    pal.push([Math.round(rs[c]/cs[c]),Math.round(gs[c]/cs[c]),Math.round(bs[c]/cs[c])]); }
-  for(let i=0;i<n;i++) if(idx[i]>=0) idx[i]=map[idx[i]];
-  return {idx,pal};
 }
 
 /* ---------------- morphology / cleanup ---------------- */
@@ -1556,9 +1502,9 @@ function buildTextMask(W,H,ppm){
   return any?m:null;
 }
 
-/* 「色を残す」「もっと削る」用の減色。
+/* 減色。
    ベタ面の画素だけで色を決め、輪郭のにじみ（中間色）は隣の面の色へ寄せる */
-function quantizeFlat(imd,k,mode,ppm){
+function quantizeFlat(imd,k,gap,minMm,ppm,locks,seed,init){
   const W=imd.width,H=imd.height,n=W*H,d=imd.data;
   const lab=new Float32Array(n*3), ok=new Uint8Array(n); let total=0;
   for(let i=0;i<n;i++){
@@ -1581,31 +1527,36 @@ function quantizeFlat(imd,k,mode,ppm){
   if(flats<total*0.05){ bins.clear(); for(let i=0;i<n;i++) if(ok[i]) put(i); }   // 写真などベタ面がない絵
   let B=[...bins.values()].map(b=>({c:[b[0]/b[3],b[1]/b[3],b[2]/b[3]],n:b[3]})).sort((a,b)=>b.n-a.n);
   const dd=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
-  const minN=(mode==="keep"?0.25:0.8)*ppm*ppm;
-  const cand=B.filter((b,i)=>i===0||b.n>=minN);
-  const cap=mode==="keep"?k:Math.max(2,Math.round(k*0.6)), gap=mode==="keep"?9:20, pw=mode==="keep"?0.12:0.4;
-  let C=[cand[0].c.slice()];
-  while(C.length<cap){
+  const minN=minMm*ppm*ppm;
+  let rs=seed*7919+1; const jit=()=>{ if(!seed)return 1; rs=(rs*16807)%2147483647; return 0.45+1.1*rs/2147483647; };   // やり直すたびに別の選び方
+  const fixed=locks.map(c=>rgb2lab(...c)), nf=fixed.length, soft=gap<15;
+  // 近いビンは合わせて広さを測る
+  const cand=B.filter((b,i)=>i===0||b.n>=minN||(b.n>=minN*0.15&&B.reduce((t,q)=>t+(dd(q.c,b.c)<6?q.n:0),0)>=minN));
+  cand.forEach(b=>b.j=jit());
+  const pw=0.12+Math.max(0,Math.min(1,(gap-9)/21))*0.28;
+  let C=fixed.length?fixed.map(c=>c.slice()):[cand[0].c.slice()];
+  if(init) C=fixed.concat(init.map(c=>rgb2lab(...c))).slice(0,k);   // 今の色を引き継ぐときは選び直さない
+  while(!init&&C.length<k){
     let best=null,bs=0;
     for(const b of cand){
       let m=1e9; for(const c of C) m=Math.min(m,dd(b.c,c));
       if(m<gap)continue;
-      const s=m*Math.pow(b.n,pw); if(s>bs){bs=s;best=b;}
+      const s=m*Math.pow(b.n,pw)*b.j; if(s>bs){bs=s;best=b;}
     }
     if(!best)break; C.push(best.c.slice());
   }
   const near=c=>{let b=0,m=1e9; C.forEach((q,i)=>{const t=dd(c,q); if(t<m){m=t;b=i;}}); return [b,m];};
   for(let t=0;t<4;t++){
     const s=C.map(()=>[0,0,0,0]);
-    for(const b of B){ const [i,m]=near(b.c); if(m>25&&mode==="keep")continue;
+    for(const b of B){ const [i,m]=near(b.c); if(m>25&&soft)continue;
       for(let q=0;q<3;q++)s[i][q]+=b.c[q]*b.n; s[i][3]+=b.n; }
-    C=C.map((c,i)=>s[i][3]?[s[i][0]/s[i][3],s[i][1]/s[i][3],s[i][2]/s[i][3]]:c);
+    C=C.map((c,i)=>i<nf?c:s[i][3]?[s[i][0]/s[i][3],s[i][1]/s[i][3],s[i][2]/s[i][3]]:c);
   }
-  if(mode==="less"){                       // ごく狭い色は、近い色があれば吸収
-    const area=C.map(()=>0); let all=0; for(const b of B){area[near(b.c)[0]]+=b.n; all+=b.n;}
-    for(let i=C.length-1;i>0&&C.length>2;i--){
+  if(!init){                              // 均した結果、広さが足りないか近すぎる色になったものは外す
+    const area=C.map(()=>0); for(const b of B) area[near(b.c)[0]]+=b.n;
+    for(let i=C.length-1;i>=Math.max(1,nf);i--){
       const m=Math.min(...C.filter((_,j)=>j!==i).map(c=>dd(c,C[i])));
-      if(area[i]<all*0.015&&m<45){ C.splice(i,1); area.splice(i,1); }
+      if(area[i]<minN||m<gap*0.8){ C.splice(i,1); area.splice(i,1); }
     }
   }
   // 面の中の画素と、はっきり一致する画素を先に決め、残りは隣の面から広げる
@@ -1627,11 +1578,12 @@ function quantizeFlat(imd,k,mode,ppm){
   for(const i of rest) idx[i]=near([lab[i*3],lab[i*3+1],lab[i*3+2]])[0];
   // 実際の色は、一致した画素の平均
   const s=C.map(()=>[0,0,0,0]);
-  for(let i=0;i<n;i++){ const c=idx[i]; if(c<0||cost(i,c)>(mode==="keep"?10:25))continue; s[c][0]+=d[i*4];s[c][1]+=d[i*4+1];s[c][2]+=d[i*4+2];s[c][3]++; }
+  for(let i=0;i<n;i++){ const c=idx[i]; if(c<0||cost(i,c)>(soft?10:25))continue; s[c][0]+=d[i*4];s[c][1]+=d[i*4+1];s[c][2]+=d[i*4+2];s[c][3]++; }
   const use=new Set(); for(let i=0;i<n;i++) if(idx[i]>=0) use.add(idx[i]);
   const map=[], pal=[];
   C.forEach((c,i)=>{ if(!use.has(i)){map[i]=-1;return;} map[i]=pal.length;
-    if(s[i][3]) pal.push([0,1,2].map(q=>Math.round(s[i][q]/s[i][3])));
+    if(i<nf) pal.push(locks[i].slice());
+    else if(s[i][3]) pal.push([0,1,2].map(q=>Math.round(s[i][q]/s[i][3])));
     else { let bi=-1,m=1e9; for(let q=0;q<n;q++) if(idx[q]===i){const t=cost(q,i); if(t<m){m=t;bi=q;}} pal.push([d[bi*4],d[bi*4+1],d[bi*4+2]]); } });
   for(let i=0;i<n;i++) if(idx[i]>=0) idx[i]=map[idx[i]];
   return {idx,pal};
@@ -1659,7 +1611,7 @@ async function doQuantize(){
   S.base=null;
   S.lineSrc = line; S.edgeSrc = edge;
   S.lineMask = null; S.edgeMask = null;
-  const q=P.qMode==="std" ? quantize(fill,P.k,null) : quantizeFlat(fill,P.k,P.qMode,S.ppm);
+  const q=quantizeFlat(fill,P.k,P.qGap,P.qMin,S.ppm,S.locks,S.seed,S.qInit);
   S.idx=q.idx; S.pal=q.pal;
   S.lineSet=new Set(); S.skipSet=new Set();
   S.lineColorFix=null; S.edgeColorFix=null;
@@ -1696,10 +1648,26 @@ async function doQuantize(){
   say(`${S.pal.length}色に減色`);
 }
 
-function renderChips(){                     // 減色した色を見せるだけ。縫い方は「順番」タブで決める
+function renderChips(){                     // 減色した色。タップで固定。縫い方は「順番」タブで決める
   const el=$("#chips"); if(!el)return;
-  el.innerHTML=S.pal.map(c=>`<span class="pal" style="background:rgb(${c.join(",")})"></span>`).join("");
-  $("#palHint").textContent = S.pal.length ? `${S.pal.length}色。塗り／線／縫わない は「順番」タブで決める。` : "画像を選ぶと、減色した色がここに並ぶ。";
+  el.innerHTML="";
+  const lockAt=c=>S.locks.findIndex(q=>q.join()===c.join());
+  const add=(c,used)=>{
+    const b=document.createElement("button"), on=lockAt(c)>=0;
+    b.className="pal"+(on?" lock":"")+(used?"":" none"); b.style.background=`rgb(${c.join(",")})`;
+    b.setAttribute("aria-pressed",on); b.setAttribute("aria-label",(on?"固定中 ":"")+`rgb(${c.join(",")})`);
+    b.addEventListener("click",()=>{
+      const i=lockAt(c);
+      if(i>=0) S.locks.splice(i,1); else S.locks.push(c.slice());
+      renderChips();
+    });
+    el.appendChild(b);
+  };
+  S.pal.forEach(c=>add(c,true));
+  S.locks.filter(q=>!S.pal.some(c=>c.join()===q.join())).forEach(c=>add(c,false));
+  $("#btnQ").textContent=S.locks.length?"残りを減色し直す":"減色し直す";
+  $("#palHint").textContent = !S.pal.length ? "画像を選ぶと、減色した色がここに並ぶ。"
+    : `${S.pal.length}色${S.locks.length?`（固定${S.locks.length}色）`:""}。タップで固定すると、減色し直しても変わらない。塗り／線／縫わない は「順番」タブで。`;
 }
 
 
@@ -2938,7 +2906,7 @@ function exportPES(){
 }
 
 /* ---------------- 設定の入出力 ---------------- */
-const CFG_IDS=["pSize","pPpm","pK","pQMode","pTrim","pKeep","pDetour","pTrimPol","pLock","pBg","pBgFill","pCover",
+const CFG_IDS=["pSize","pPpm","pK","pQGap","pQMin","pTrim","pKeep","pDetour","pTrimPol","pLock","pBg","pBgFill","pCover",
   "pDens","pLen","pAng","pPca","pMinA","pMinFW","pSm","pUnder","pUL","pULC","pULIn","pULMin",
   "pEdgeMode","pEdgeCol","pEdgeHex","pClipEdge","pERect","pETh","pESatW","pESatMax","pEPitch","pERun",
   "pEThinMode","pEMinSW","pEMinW","pEMinL","pESmooth",
@@ -3290,6 +3258,7 @@ function drawPreview(){
     g.drawImage(S.imgFill,(cssW-w)/2,(cssH-h)/2,w,h);
     g.globalAlpha=1;
   }
+  if(S.picking){ drawPick(g,cssW,cssH); return; }
   if(!S.blocks.length){
     g.fillStyle="#b8ae99"; g.font="13px -apple-system,sans-serif"; g.textAlign="center";
     g.fillText(S.offGroups.length?"縫う色がありません":"ステッチ未生成",cssW/2,cssH/2);
@@ -3380,6 +3349,70 @@ function drawPreview(){
   g.setLineDash([]);
 }
 
+/* ---------------- 元の絵から色を拾う ---------------- */
+let pickAt=null;
+function drawPick(g,w,h){
+  g.fillStyle="#fff"; g.fillRect(0,0,w,h);
+  const im=S.imgFill, s=Math.min(w/im.width,h/im.height), iw=im.width*s, ih=im.height*s, ox=(w-iw)/2, oy=(h-ih)/2;
+  g.imageSmoothingQuality="high"; g.drawImage(im,ox,oy,iw,ih);
+  if(!pickAt) return;
+  const {x,y}=pickAt, R=46, Z=5, c=pickColor(x,y);
+  const cx=Math.max(R+4,Math.min(w-R-4,x)), cy=y-R-34>4+R-R ? Math.max(R+4,y-R-34) : Math.min(h-R-4,y+R+34);   // 指に隠れない位置に虫めがね
+  g.save(); g.beginPath(); g.arc(cx,cy,R,0,7); g.clip();
+  g.fillStyle="#fff"; g.fillRect(cx-R,cy-R,2*R,2*R);
+  g.drawImage(im,cx+(ox-x)*Z,cy+(oy-y)*Z,iw*Z,ih*Z); g.restore();
+  g.lineWidth=7; g.strokeStyle=c?`rgb(${c.join(",")})`:"#ccc"; g.beginPath(); g.arc(cx,cy,R,0,7); g.stroke();
+  g.lineWidth=1.5; g.strokeStyle="#26231e"; g.beginPath(); g.arc(cx,cy,R+4,0,7); g.stroke();
+  g.strokeRect(cx-4,cy-4,8,8);
+}
+/* 指した所のすぐ近くで、いちばん色が平らな画素を採る（輪郭のにじみを拾わない） */
+function pickColor(x,y){
+  const w=$(".canvaswrap").clientWidth, W=S.W, H=S.H, d=S.srcCanvas.data, px=Math.floor(x/w*W), py=Math.floor(y/w*H);
+  let best=null,bs=1e9;
+  for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){
+    const X=px+a,Y=py+b; if(X<1||Y<1||X>=W-1||Y>=H-1)continue;
+    const i=(Y*W+X)*4; if(d[i+3]<128)continue;
+    let v=(Math.abs(a)+Math.abs(b))*3;
+    for(const j of [i-4,i+4,i-W*4,i+W*4]) v+= d[j+3]<128 ? 200 : Math.abs(d[j]-d[i])+Math.abs(d[j+1]-d[i+1])+Math.abs(d[j+2]-d[i+2]);
+    if(v<bs){bs=v;best=[d[i],d[i+1],d[i+2]];}
+  }
+  return best;
+}
+function setPicking(on){
+  S.picking=on; pickAt=null;
+  $(".canvaswrap").classList.toggle("pick",on); $("#zoomBtn").hidden=on;
+  $("#pickBtn").classList.toggle("on",on); $("#pickBtn").textContent=on?"拾うのをやめる":"絵から色を拾って固定";
+  if(on) busy("プレビューの絵をなぞって、指を離した色を固定"); else $("#status").classList.remove("on");
+  drawPreview();
+}
+$("#pickBtn").addEventListener("click",()=>{
+  if(S.picking){ setPicking(false); return; }
+  if(!S.imgFill||!S.idx||!S.srcCanvas){ say("先に塗り画像を選んでください"); return; }
+  if(running){ say("作り直し中です。終わってからもう一度押してください"); return; }
+  setPicking(true);
+});
+{
+  const cv=$("#pv"), at=e=>{const q=cv.getBoundingClientRect(); return {x:e.clientX-q.left,y:e.clientY-q.top};};
+  cv.addEventListener("pointerdown",e=>{ if(!S.picking)return; e.preventDefault(); $("#status").classList.remove("on"); try{cv.setPointerCapture(e.pointerId);}catch(_){} pickAt=at(e); drawPreview(); });
+  cv.addEventListener("pointermove",e=>{ if(!S.picking||!pickAt)return; pickAt=at(e); drawPreview(); });
+  cv.addEventListener("pointercancel",()=>{ if(S.picking){ pickAt=null; drawPreview(); } });
+  cv.addEventListener("pointerup",e=>{
+    if(!S.picking||!pickAt)return;
+    const p=at(e), c=pickColor(p.x,p.y);
+    if(!c){ pickAt=null; drawPreview(); say("そこには色がありません"); return; }
+    setPicking(false);
+    const L=rgb2lab(...c), far=q=>{const t=rgb2lab(...q); return Math.hypot(t[0]-L[0],t[1]-L[1],t[2]-L[2]);};
+    if(S.locks.some(q=>far(q)<3)){ say("その色はもう固定しています"); return; }
+    const now=S.pal.find(q=>far(q)<3);
+    if(now){ S.locks.push(now.slice()); renderChips(); commit(); say("パレットにある色なので、固定しました"); return; }
+    const k=$("#pK"), need=Math.max(S.locks.length+1,S.pal.length+1);
+    if(S.locks.length>=+k.max){ say("固定できるのは"+k.max+"色までです"); return; }
+    S.locks.push(c);
+    if(need>P.k){ k.value=Math.min(+k.max,need); k.dispatchEvent(new Event("input")); }   // 色数の上限も上げる
+    renderChips(); rebuild("add");
+  });
+}
+
 /* ---------------- events ---------------- */
 /* 設定の変更を検知して、必要な所だけ作り直す。実行中に変わったら終わってからもう一度 */
 let schedTO=null, running=false, again=false, lastSig="";
@@ -3392,8 +3425,10 @@ function schedule(ms,force){
   if(!force && !$("#auto").checked){ $("#btnG").classList.add("need"); return; }
   schedTO=setTimeout(()=>{ schedTO=null; if(force||!running&&sig()!==lastSig) rebuild(); else if(running) again=again||true; },ms);
 }
+const qKey=()=>P.qGap+"/"+P.qMin;
+/* mode: "quant"=色も設定も最初から / "rest"=固定色以外を選び直す / "add"=拾った色を足す */
 async function rebuild(mode){
-  if(running){ again=mode==="quant"?"quant":(again||true); return; }
+  if(running){ again=mode||again||true; return; }
   running=true; clearTimeout(schedTO); schedTO=null;
   try{
     if(!hasSource()){
@@ -3401,9 +3436,13 @@ async function rebuild(mode){
       $("#stat").innerHTML="<span>画像を選ぶか、文字を入れてください</span>";
       $("#btnG").disabled=true;
     }else{
-      const stale = !S.idx || S.newImg || S.ppm!==P.ppm || S.sizeMm!==P.sizeMm || S.kDone!==P.k || S.qDone!==P.qMode;
-      if(mode==="quant" || stale){
+      const stale = !S.idx || S.newImg || S.ppm!==P.ppm || S.sizeMm!==P.sizeMm || S.kDone!==P.k || S.qDone!==qKey();
+      if(mode || stale){
         const fresh = mode==="quant" || !S.idx || S.newImg==="all";
+        if(S.newImg==="all"){ S.locks=[]; S.seed=0; }
+        // サイズを変えただけ・色を足しただけなら、今の色から始めて選び直しを避ける
+        const same=S.kDone===P.k&&S.qDone===qKey()&&!S.newImg;
+        S.qInit = !fresh&&(mode==="add"||(!mode&&same)) ? S.pal.filter(c=>!S.locks.some(q=>q.join()===c.join())) : null;
         S.newImg=null;
         await requantize(fresh);
       }
@@ -3419,14 +3458,14 @@ async function rebuild(mode){
     $("#btnG").classList.remove("need");
   }catch(e){ console.error(e); say("生成に失敗: "+(e&&e.message?e.message:e)); }
   running=false;
-  if(again&&again!=="quant"&&sig()===lastSig&&!S.newImg) again=false;
+  if(again&&typeof again!=="string"&&sig()===lastSig&&!S.newImg) again=false;
   if(!again&&!HIST.busy){ commit(); if(HIST.want){ const w=Math.sign(HIST.want); HIST.want-=w; travel(w); } }
-  if(again){ const m=again; again=false; if(m==="quant"||$("#auto").checked) rebuild(m); else $("#btnG").classList.add("need"); }
+  if(again){ const m=again; again=false; if(typeof m==="string"||$("#auto").checked) rebuild(typeof m==="string"?m:undefined); else $("#btnG").classList.add("need"); }
 }
 /* 減色し直しても、選んだ 塗り／線／縫わない や色ごとの設定を近い色へ引き継ぐ */
 async function requantize(fresh){
   const o={pal:S.pal.map(c=>c.slice()),line:S.lineSet,skip:S.skipSet,opt:S.colorOpt,lf:S.lineColorFix,ef:S.edgeColorFix};
-  await doQuantize(); S.kDone=P.k; S.qDone=P.qMode;
+  await doQuantize(); S.kDone=P.k; S.qDone=qKey(); S.qInit=null;
   if(fresh){ S.colorOpt=new Map(); S.userOrder=null; S.hi=null; S.offKeys.clear(); return; }
   S.lineColorFix=o.lf; S.edgeColorFix=o.ef; S.colorOpt=new Map();
   const labs=o.pal.map(c=>rgb2lab(...c)), moved=new Map();
@@ -3464,7 +3503,7 @@ function restoreOrder(){
   S.groups=S.groups.map((g,i)=>[rank[i],i,g]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);
   applyOrder();
 }
-$("#btnQ").addEventListener("click",()=>{ if(!hasSource()){say("画像を選ぶか、文字を入れてください");return;} rebuild("quant"); });
+$("#btnQ").addEventListener("click",()=>{ if(!hasSource()){say("画像を選ぶか、文字を入れてください");return;} S.seed++; rebuild(S.locks.length?"rest":"quant"); });
 $("#btnG").addEventListener("click",()=>rebuild());
 $("#auto").addEventListener("change",()=>{ if($("#auto").checked&&$("#btnG").classList.contains("need")) schedule(0); });
 {
@@ -3481,7 +3520,7 @@ function snapshot(){
     srcCanvas:S.srcCanvas,k:S.kDone,q:S.qDone,imgFill:S.imgFill,imgLine:S.imgLine,imgEdge:S.imgEdge,id:(HIST.n=(HIST.n||0)+1)};
   const v={}; for(const id of CFG_IDS){ const e=$("#"+id); if(e) v[id]= e.type==="checkbox"?e.checked:e.value; }
   const on=$("#presets button.on");
-  const m={pal:S.pal.map(c=>c.slice()),line:[...S.lineSet].sort(),skip:[...S.skipSet].sort(),off:[...S.offKeys].sort(),
+  const m={pal:S.pal.map(c=>c.slice()),locks:S.locks.map(c=>c.slice()),seed:S.seed,line:[...S.lineSet].sort(),skip:[...S.skipSet].sort(),off:[...S.offKeys].sort(),
     opt:[...S.colorOpt].map(([k,o])=>[k,Object.assign({},o)]),thread:[...S.threadFix],trim:[...S.trimByColor],
     order:S.userOrder?S.userOrder.slice():null,lf:S.lineColorFix||null,ef:S.edgeColorFix||null};
   return {base:S.base,v,m,preset:on?on.dataset.p:"",note:$("#presetNote").textContent,sig:S.base.id+JSON.stringify([v,m])};
@@ -3499,17 +3538,21 @@ function histButtons(){
 function whatChanged(a,b){
   if(a.base.imgFill!==b.base.imgFill||a.base.imgLine!==b.base.imgLine||a.base.imgEdge!==b.base.imgEdge) return "画像";
   if(a.preset!==b.preset) return "プリセット";
+  if(JSON.stringify(a.m.locks)!==JSON.stringify(b.m.locks)) return "色の固定";
+  if(["pQGap","pQMin"].some(i=>a.v[i]!==b.v[i])) return "減色のしかた";
   const d=CFG_IDS.filter(i=>a.v[i]!==b.v[i]);
   if(d.length===1){
     if(d[0]==="pTxt") return "文字";
     const row=$("#"+d[0]).closest(".row"), lb=row&&row.querySelector(".lb"); if(lb) return lb.firstChild.textContent.trim();
   }
   if(d.length) return "設定";
+  if(a.m.seed!==b.m.seed) return "減色";
   const n={line:"塗り／線",skip:"背景",off:"縫わない色",opt:"色ごとの設定",thread:"糸色",trim:"糸切り",order:"縫う順"};
   for(const k of ["off","line","skip","opt","thread","trim"]) if(JSON.stringify(a.m[k])!==JSON.stringify(b.m[k])) return n[k];
   return JSON.stringify(a.m.pal)!==JSON.stringify(b.m.pal) ? "色のまとめ" : n.order;
 }
 async function travel(d){
+  if(S.picking) setPicking(false);
   clearTimeout(schedTO); schedTO=null;
   if(running||HIST.busy){ HIST.want+=d; again=false; return; }
   commit();                                  // まだ記録していない変更も、やり直せるように残す
@@ -3524,7 +3567,7 @@ async function travel(d){
   const b=h.base, m=h.m;
   Object.assign(S,{base:b,idx:b.idx,W:b.W,H:b.H,ppm:b.ppm,sizeMm:b.sizeMm,lineSrc:b.lineSrc,edgeSrc:b.edgeSrc,srcCanvas:b.srcCanvas,
     kDone:b.k,qDone:b.q,imgFill:b.imgFill,imgLine:b.imgLine,imgEdge:b.imgEdge,newImg:null,
-    pal:m.pal.map(c=>c.slice()),lineSet:new Set(m.line),skipSet:new Set(m.skip),offKeys:new Set(m.off),
+    pal:m.pal.map(c=>c.slice()),locks:m.locks.map(c=>c.slice()),seed:m.seed,lineSet:new Set(m.line),skipSet:new Set(m.skip),offKeys:new Set(m.off),
     colorOpt:new Map(m.opt.map(([k,o])=>[k,Object.assign({},o)])),threadFix:new Map(m.thread),trimByColor:new Map(m.trim),
     userOrder:m.order?m.order.slice():null,lineColorFix:m.lf?m.lf.slice():null,edgeColorFix:m.ef?m.ef.slice():null,
     hi:null,cfgOpen:null,threadOpen:null});
@@ -3552,6 +3595,7 @@ $("#panel").addEventListener("click",later); $("#panel").addEventListener("chang
 /* タブ */
 let tabNow="", tabBack="img"; const tabY={};
 function showTab(k){
+  if(S.picking&&k!=="img") setPicking(false);
   const p=$("#panel");
   if(tabNow){ tabY[tabNow]=p.scrollTop; if(tabNow!=="help") tabBack=tabNow; }
   $$(".tabp").forEach(x=>x.hidden=x.dataset.t!==k);
