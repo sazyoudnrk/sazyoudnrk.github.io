@@ -73,6 +73,8 @@ canvas#pv{width:100%;height:100%;display:block}
   border:0;background:transparent;padding:8px 12px;font-size:12.5px;color:var(--ink-2);
   font-family:inherit;cursor:pointer
 }
+.seg.wide{margin-top:6px}
+.seg.wide button{flex:1}
 .seg button[aria-pressed="true"]{background:var(--indigo);color:#fff}
 
 .drops{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px}
@@ -126,8 +128,16 @@ canvas#pv{width:100%;height:100%;display:block}
 .ordrow .pol{width:auto;padding:0 8px;font-size:11.5px;white-space:nowrap}
 .ordrow .pol.all,.ordrow .pol.length{border-color:#c0392b;color:#a5341f;background:#fdf0ee}
 .ordrow{flex-wrap:wrap}
-.ordrow .meta{flex:1 1 calc(100% - 130px)}
-.ordrow input[type=checkbox]{order:1}
+.ordrow .meta{flex:1 1 90px}
+.ordrow .kind{flex:0 0 auto}
+.ordrow .kind button{padding:8px 9px}
+.ordrow::before{content:"";order:1;flex-basis:100%;height:0;margin-top:-9px}
+.ordrow input[type=checkbox]{order:2;margin:0 4px}
+.ordrow.off{cursor:default;background:var(--panel)}
+.ordrow.off::before{display:none}
+.ordrow.off .sq{opacity:.55}
+.ordrow.off .mv{flex:0 0 auto;width:auto;padding:0 16px}
+#offBox h4{font-size:13px;margin:14px 0 6px;color:var(--ink-2)}
 .ordrow .mv{order:2;flex:1 1 0;height:34px}
 .threadbox{border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:var(--panel);margin:-2px 0 4px}
 .threadgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin-top:6px}
@@ -234,6 +244,16 @@ canvas#pv{width:100%;height:100%;display:block}
     </div>
     <h3>パレット</h3>
     <div class="body">
+      <div class="row" style="display:block"><span class="lb">減色のしかた</span>
+        <div class="seg wide" id="qSeg">
+          <button data-q="keep">色を残す</button>
+          <button data-q="std">標準</button>
+          <button data-q="less">もっと削る</button>
+        </div>
+        <input type="hidden" id="pQMode" value="std">
+        <p class="hint" id="qHint"></p></div>
+      <div class="row"><span class="lb">色数の上限<small>多いほど糸替えが増える</small></span>
+        <input type="range" id="pK" min="2" max="14" step="1" value="8"><span class="val" id="vK"></span></div>
       <div class="chips" id="chips"></div>
       <p class="hint" id="palHint">タップで「線」に切り替え。線に指定した色は塗らずに、中心線をたどってサテン／ランニングで縫う。</p>
       <div class="ordact"><button id="btnQ">減色をやり直す</button></div>
@@ -253,8 +273,6 @@ canvas#pv{width:100%;height:100%;display:block}
         <input type="range" id="pSize" min="20" max="100" step="5" value="90"><span class="val" id="vSize"></span></div>
       <div class="row"><span class="lb">解像度<small>細部の粒度。重いときは下げる</small></span>
         <select id="pPpm"><option value="6">6 px/mm</option><option value="8">8 px/mm</option><option value="10" selected>10 px/mm</option><option value="12">12 px/mm</option><option value="14">14 px/mm</option></select></div>
-      <div class="row"><span class="lb">色数<small>糸替えの回数になる</small></span>
-        <input type="range" id="pK" min="2" max="14" step="1" value="8"><span class="val" id="vK"></span></div>
       <div class="row"><span class="lb">内側の余白の色<small>絵の内側にある透明・背景を、この色の糸で埋める</small></span>
         <input type="color" id="pBgFill" value="#ffffff"></div>
       <div class="row"><span class="lb">糸切りの方針<small>同じ色の中で切るかどうか</small></span>
@@ -273,7 +291,7 @@ canvas#pv{width:100%;height:100%;display:block}
         <input type="range" id="pTrim" min="1" max="20" step="0.5" value="5"><span class="val" id="vTrim"></span></div>
       <div class="row"><span class="lb">隠れる渡りは切らない<small>あとから他の色に覆われる渡りは糸を切らずに残す</small></span>
         <label class="sw"><input type="checkbox" id="pCover"><i></i></label></div>
-      <div class="row"><span class="lb">背景の扱い<small>「縫わない」に指定した色をどうするか</small></span>
+      <div class="row"><span class="lb">背景の扱い<small>パレットで「背景」にした色をどうするか</small></span>
         <select id="pBg">
           <option value="outside" selected>外側だけ縫わない</option>
           <option value="all">全部縫わない</option>
@@ -434,11 +452,15 @@ canvas#pv{width:100%;height:100%;display:block}
   <section class="tabp" data-t="order" role="tabpanel" hidden>
     <div class="body">
       <div class="ord" id="ordList"></div>
+      <div id="offBox" hidden>
+        <h4>縫わない色</h4>
+        <div class="ord" id="offList"></div>
+      </div>
       <div class="ordact">
         <button id="ordSame">同じ色をまとめる</button>
         <button id="ordMerge" disabled>選んだ色を1色にする</button>
       </div>
-      <p class="hint">行をタップするとプレビューでその色だけが濃く出る。「切る／切らない」は色ごとに指定できる。矢印で縫う順を入れ替えると、糸切りの判定もやり直す。</p>
+      <p class="hint">行をタップするとプレビューでその色だけが濃く出る。「塗り／線／縫わない」と「切る／切らない」は色ごとに指定できる。矢印で縫う順を入れ替えると、糸切りの判定もやり直す。</p>
     </div>
   </section>
   <section class="tabp" data-t="view" role="tabpanel" hidden>
@@ -491,7 +513,7 @@ canvas#pv{width:100%;height:100%;display:block}
       <p>3枚は同じサイズ・同じ位置で書き出してください。透明部分は「外側なら縫わない／内側なら背景色で埋める」と判定します。</p>
 
       <h4>2. 色を決めて調整する</h4>
-      <p>画像を選ぶと自動で減色してステッチを作ります。「画像」タブのパレットで色をタップすると <b>塗り／線／縫わない</b> が切り替わります。布と同じ色は「縫わない」に。</p>
+      <p>画像を選ぶと自動で減色してステッチを作ります。<b>塗り／線／縫わない</b> は「順番」タブで色ごとに切り替えます。絵の外側の色は「画像」タブのパレットで「背景」にすると、外側だけ縫いません。</p>
       <p>プレビューは上に固定されています。下のタブで設定を変えると、少し待って自動で作り直します。重いときは右上の<b>自動</b>を切り、変え終わってから<b>生成</b>を押してください。</p>
 
       <h4>3. プリセット</h4>
@@ -500,6 +522,7 @@ canvas#pv{width:100%;height:100%;display:block}
       <h4>4. 「順番」タブ</h4>
       <ul>
         <li>行をタップ → その色だけプレビューで濃く表示</li>
+        <li><b>塗り／線／縫わない</b> → 縫い方の切り替え。「縫わない」にした色は下にまとまり、いつでも戻せます</li>
         <li>↑↓ → 縫う順を入れ替え（糸切りの判定もやり直す）</li>
         <li><b>毎回／長い時／切らない</b> → その色の糸切りの方針</li>
         <li>チェック2つ以上 →「選んだ色を1色にする」。塗り・線・枠線をまたいでまとめられます</li>
@@ -560,7 +583,7 @@ canvas#pv{width:100%;height:100%;display:block}
 
 <script>
 "use strict";
-const APP_VERSION="1.4", APP_DATE="2026-12-20";   // 更新したらここを変える
+const APP_VERSION="1.5", APP_DATE="2026-12-20";   // 更新したらここを変える
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const tick=()=>new Promise(r=>setTimeout(r,0));
 $("#ver").textContent="v"+APP_VERSION; $("#ver").title=APP_DATE;
@@ -575,7 +598,7 @@ const S={
   W:0,H:0,ppm:8,sizeMm:90,
   idx:null,            // Int32Array palette index per px  (-1 = 背景)
   pal:[],              // [[r,g,b],...]
-  lineSet:new Set(), skipSet:new Set(),
+  lineSet:new Set(), skipSet:new Set(), offKeys:new Set(), offGroups:[],
   lineMask:null, edgeMask:null,
   blocks:[], stats:null, groups:[], hi:null, lineStats:null, viewMode:"thread", trimByColor:new Map(), selByColor:new Set(), colorOpt:new Map(), cfgOpen:null, threadOpen:null, threadFix:new Map(),
   srcCanvas:null
@@ -643,6 +666,14 @@ chk("#pLock","lock"); chk("#pPca","pca"); chk("#pCover","cover"); chk("#pClipEdg
 {const e=$("#pTrimPol");const u=()=>{P.trimPolicy=e.value; S.trimByColor.clear();
    if(S.blocks&&S.blocks.length&&S.lineStats) applyOrder();};
  e.addEventListener("change",u); P.trimPolicy=e.value;}
+{const e=$("#pQMode"), note={
+   keep:"小さくても目立つ色（頬、瞳、差し色など）を優先して残す。輪郭のにじみは色として数えない。",
+   std:"面積の広い色を中心にまとめる。",
+   less:"似た色と、ごく狭い色をまとめる。糸替えを減らしたいときに。"};
+ const u=()=>{ if(!note[e.value]) e.value="std"; P.qMode=e.value;
+   $$("#qSeg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.q===e.value)); $("#qHint").textContent=note[e.value]; };
+ e.addEventListener("input",u); e.addEventListener("change",u); u();
+ $$("#qSeg button").forEach(b=>b.addEventListener("click",()=>{ e.value=b.dataset.q; u(); schedule(60); }));}
 $("#pPpm").addEventListener("change",e=>P.ppm=parseInt(e.target.value)); P.ppm=10;
 
 /* ---------------- presets ---------------- */
@@ -1518,6 +1549,87 @@ function buildTextMask(W,H,ppm){
   return any?m:null;
 }
 
+/* 「色を残す」「もっと削る」用の減色。
+   ベタ面の画素だけで色を決め、輪郭のにじみ（中間色）は隣の面の色へ寄せる */
+function quantizeFlat(imd,k,mode,ppm){
+  const W=imd.width,H=imd.height,n=W*H,d=imd.data;
+  const lab=new Float32Array(n*3), ok=new Uint8Array(n); let total=0;
+  for(let i=0;i<n;i++){
+    if(d[i*4+3]<128)continue;
+    const L=rgb2lab(d[i*4],d[i*4+1],d[i*4+2]); lab[i*3]=L[0];lab[i*3+1]=L[1];lab[i*3+2]=L[2]; ok[i]=1; total++;
+  }
+  const idx=new Int32Array(n).fill(-1);
+  if(!total) return {idx,pal:[]};
+  const D=(i,j)=>Math.hypot(lab[i*3]-lab[j*3],lab[i*3+1]-lab[j*3+1],lab[i*3+2]-lab[j*3+2]);
+  const bins=new Map(), flat=new Uint8Array(n); let flats=0;
+  const put=i=>{
+    const key=Math.round(lab[i*3]/5)*1e6+(Math.round(lab[i*3+1]/5)+100)*1e3+Math.round(lab[i*3+2]/5)+100;
+    let b=bins.get(key); if(!b){b=[0,0,0,0];bins.set(key,b);}
+    b[0]+=lab[i*3];b[1]+=lab[i*3+1];b[2]+=lab[i*3+2];b[3]++;
+  };
+  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
+    const i=y*W+x; if(!ok[i])continue;
+    if([i-1,i+1,i-W,i+W].every(j=>ok[j]&&D(i,j)<5)){ put(i); flat[i]=1; flats++; }
+  }
+  if(flats<total*0.05){ bins.clear(); for(let i=0;i<n;i++) if(ok[i]) put(i); }   // 写真などベタ面がない絵
+  let B=[...bins.values()].map(b=>({c:[b[0]/b[3],b[1]/b[3],b[2]/b[3]],n:b[3]})).sort((a,b)=>b.n-a.n);
+  const dd=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+  const minN=(mode==="keep"?0.25:0.8)*ppm*ppm;
+  const cand=B.filter((b,i)=>i===0||b.n>=minN);
+  const cap=mode==="keep"?k:Math.max(2,Math.round(k*0.6)), gap=mode==="keep"?9:20, pw=mode==="keep"?0.12:0.4;
+  let C=[cand[0].c.slice()];
+  while(C.length<cap){
+    let best=null,bs=0;
+    for(const b of cand){
+      let m=1e9; for(const c of C) m=Math.min(m,dd(b.c,c));
+      if(m<gap)continue;
+      const s=m*Math.pow(b.n,pw); if(s>bs){bs=s;best=b;}
+    }
+    if(!best)break; C.push(best.c.slice());
+  }
+  const near=c=>{let b=0,m=1e9; C.forEach((q,i)=>{const t=dd(c,q); if(t<m){m=t;b=i;}}); return [b,m];};
+  for(let t=0;t<4;t++){
+    const s=C.map(()=>[0,0,0,0]);
+    for(const b of B){ const [i,m]=near(b.c); if(m>25&&mode==="keep")continue;
+      for(let q=0;q<3;q++)s[i][q]+=b.c[q]*b.n; s[i][3]+=b.n; }
+    C=C.map((c,i)=>s[i][3]?[s[i][0]/s[i][3],s[i][1]/s[i][3],s[i][2]/s[i][3]]:c);
+  }
+  if(mode==="less"){                       // ごく狭い色は、近い色があれば吸収
+    const area=C.map(()=>0); let all=0; for(const b of B){area[near(b.c)[0]]+=b.n; all+=b.n;}
+    for(let i=C.length-1;i>0&&C.length>2;i--){
+      const m=Math.min(...C.filter((_,j)=>j!==i).map(c=>dd(c,C[i])));
+      if(area[i]<all*0.015&&m<45){ C.splice(i,1); area.splice(i,1); }
+    }
+  }
+  // 面の中の画素と、はっきり一致する画素を先に決め、残りは隣の面から広げる
+  let rest=[];
+  for(let i=0;i<n;i++){ if(!ok[i])continue;
+    const [b,m]=near([lab[i*3],lab[i*3+1],lab[i*3+2]]); if(m<10||flat[i]) idx[i]=b; else rest.push(i); }
+  const cost=(i,c)=>Math.hypot(lab[i*3]-C[c][0],lab[i*3+1]-C[c][1],lab[i*3+2]-C[c][2]);
+  for(let t=0;t<4&&rest.length;t++){
+    const set=[], next=[];
+    for(const i of rest){
+      const x=i%W,y=(i/W)|0; let b=-1,m=1e9;
+      for(const [dx,dy] of N8){ const a=x+dx,c=y+dy; if(a<0||c<0||a>=W||c>=H)continue;
+        const v=idx[c*W+a]; if(v<0)continue; const q=cost(i,v); if(q<m){m=q;b=v;} }
+      if(b>=0) set.push(i,b); else next.push(i);
+    }
+    for(let q=0;q<set.length;q+=2) idx[set[q]]=set[q+1];
+    rest=next;
+  }
+  for(const i of rest) idx[i]=near([lab[i*3],lab[i*3+1],lab[i*3+2]])[0];
+  // 実際の色は、一致した画素の平均
+  const s=C.map(()=>[0,0,0,0]);
+  for(let i=0;i<n;i++){ const c=idx[i]; if(c<0||cost(i,c)>(mode==="keep"?10:25))continue; s[c][0]+=d[i*4];s[c][1]+=d[i*4+1];s[c][2]+=d[i*4+2];s[c][3]++; }
+  const use=new Set(); for(let i=0;i<n;i++) if(idx[i]>=0) use.add(idx[i]);
+  const map=[], pal=[];
+  C.forEach((c,i)=>{ if(!use.has(i)){map[i]=-1;return;} map[i]=pal.length;
+    if(s[i][3]) pal.push([0,1,2].map(q=>Math.round(s[i][q]/s[i][3])));
+    else { let bi=-1,m=1e9; for(let q=0;q<n;q++) if(idx[q]===i){const t=cost(q,i); if(t<m){m=t;bi=q;}} pal.push([d[bi*4],d[bi*4+1],d[bi*4+2]]); } });
+  for(let i=0;i<n;i++) if(idx[i]>=0) idx[i]=map[idx[i]];
+  return {idx,pal};
+}
+
 /* ---------------- 復元：減色とパレット ---------------- */
 async function doQuantize(){
   if(!S.imgFill){
@@ -1538,7 +1650,7 @@ async function doQuantize(){
   const W=S.W,H=S.H;
   S.lineSrc = line; S.edgeSrc = edge;
   S.lineMask = null; S.edgeMask = null;
-  const q=quantize(fill,P.k,null);
+  const q=P.qMode==="std" ? quantize(fill,P.k,null) : quantizeFlat(fill,P.k,P.qMode,S.ppm);
   S.idx=q.idx; S.pal=q.pal;
   S.lineSet=new Set(); S.skipSet=new Set();
   S.lineColorFix=null; S.edgeColorFix=null;
@@ -1579,7 +1691,7 @@ function renderChips(){
   const el=$("#chips"); if(!el)return;
   el.innerHTML="";
   const stateOf=i=>S.skipSet.has(i)?"skip":(S.lineSet.has(i)?"line":"fill");
-  const label={fill:"塗り",line:"線",skip:"縫わない"};
+  const label={fill:"塗り",line:"線",skip:"背景"};
   S.pal.forEach((c,i)=>{
     const st=stateOf(i);
     const b=document.createElement("button");
@@ -1594,7 +1706,7 @@ function renderChips(){
     });
     el.appendChild(b);
   });
-  $("#palHint").textContent = "タップで 塗り → 線 → 縫わない と切り替わる。布の色と同じ所は「縫わない」に。細い線として縫いたい色は「線」に。";
+  $("#palHint").textContent = "タップで 塗り → 線 → 背景 と切り替わる。「背景」は絵の外側だけ縫わない色。特定の色を縫わないようにするのは「順番」タブで。";
 }
 
 
@@ -2406,7 +2518,7 @@ async function generate(){
   busy("糸切りを判定しています…"); await tick();
   lineStats.covSaved=finalizeBlocks(blocks,W,H,ppm,S.sizeMm);
 
-  S.blocks=blocks; S.lineStats=lineStats; S.hi=null;
+  S.blocks=blocks; S.lineStats=lineStats; S.hi=null; S.offGroups=[];
   buildGroups();
   computeStats(lineStats);
   $("#play").value=1000;
@@ -2826,7 +2938,7 @@ function exportPES(){
 }
 
 /* ---------------- 設定の入出力 ---------------- */
-const CFG_IDS=["pSize","pPpm","pK","pTrim","pKeep","pDetour","pTrimPol","pLock","pBg","pBgFill","pCover",
+const CFG_IDS=["pSize","pPpm","pK","pQMode","pTrim","pKeep","pDetour","pTrimPol","pLock","pBg","pBgFill","pCover",
   "pDens","pLen","pAng","pPca","pMinA","pMinFW","pSm","pUnder","pUL","pULC","pULIn","pULMin",
   "pEdgeMode","pEdgeCol","pEdgeHex","pClipEdge","pERect","pETh","pESatW","pESatMax","pEPitch","pERun",
   "pEThinMode","pEMinSW","pEMinW","pEMinL","pESmooth",
@@ -2883,7 +2995,7 @@ function buildGroups(){
     if(b.region) (cur.regs||(cur.regs=new Set())).add(b.region);
     if(cur.idx.length>1 && b.trimBefore) cur.trims++;
     cur.kinds.add(b.colorIdx===-1?"線":b.colorIdx===-2?"枠線":b.colorIdx===-3?"文字":"塗り");
-    cur.cid=b.colorIdx;
+    cur.cid=b.colorIdx; (cur.cids||(cur.cids=new Set())).add(b.colorIdx);
   });
   S.blocks.forEach(b=>b.group=-1);
   S.groups.forEach((g,gi)=>g.idx.forEach(i=>S.blocks[i].group=gi));
@@ -2892,6 +3004,8 @@ function buildGroups(){
 function renderOrder(){
   const el=$("#ordList"); if(!el)return;
   el.innerHTML="";
+  renderOff();
+  if((!S.groups||!S.groups.length)&&S.offGroups.length){ el.innerHTML='<p class="hint">すべての色が「縫わない」になっています。</p>'; updateMergeBtn(); return; }
   if(!S.groups||!S.groups.length){ el.innerHTML='<p class="hint">ステッチを生成すると、縫う順がここに出ます。</p>'; return; }
   S.groups.forEach((g,i)=>{
     const row=document.createElement("div");
@@ -2900,7 +3014,8 @@ function renderOrder(){
       `<span class="no">${i+1}</span>`+
       `<span class="sq" style="background:rgb(${(S.threadFix.get(g.key)!=null?hex2rgb(PEC_PALETTE[S.threadFix.get(g.key)][0]):g.color).join(",")})"></span>`+
       `<span class="meta">${[...g.kinds].join("・")}<small>${g.n.toLocaleString()}針`+
-        (g.regs?` ・${g.regs.size}領域`:"")+(g.pol==="color"?" ・切らない":` ・途中で${g.trims}回切る`)+`</small></span>`+
+        (g.pol==="color"?"・切らない":`・${g.trims}回切る`)+`</small></span>`+
+      kindSeg(g,i)+
       `<button class="mv" data-thread="${i}" title="ブラザー糸色">🧵</button>`+
       `<button class="mv pol ${g.pol}" data-pol="${i}">`+
         (g.pol==="all"?"毎回":g.pol==="length"?"長い時":"切らない")+`</button>`+
@@ -2967,6 +3082,7 @@ function renderOrder(){
       el.appendChild(box);
     }
   });
+  el.querySelectorAll("[data-kind]").forEach(b=>b.addEventListener("click",()=>setKind(S.groups[+b.dataset.g],b.dataset.kind)));
   el.querySelectorAll("[data-thread]").forEach(b=>b.addEventListener("click",()=>{
     const i=+b.dataset.thread; S.threadOpen = S.threadOpen===i ? null : i; S.cfgOpen=null; renderOrder();
   }));
@@ -2991,12 +3107,80 @@ function renderOrder(){
   }));
   updateMergeBtn();
 }
+/* 塗り／線／縫わない。線画・枠線・文字は 縫う／縫わない だけ */
+const palIds=g=>[...g.cids].filter(c=>c>=0&&c<S.pal.length);
+function kindSeg(g,i){
+  const ids=palIds(g), isLine=ids.length ? ids.every(c=>S.lineSet.has(c)) : g.cids.has(-1)&&S.lineSet.size>0;
+  const fill=ids.length>0&&!isLine, lineFromPal=isLine;
+  const b=(k,t,on)=>`<button data-kind="${k}" data-g="${i}" aria-pressed="${on}">${t}</button>`;
+  return `<span class="seg kind">`+
+    (fill||lineFromPal ? b("fill","塗り",fill)+b("line","線",!fill) : b("sew","縫う",true))+
+    b("off","縫わない",false)+`</span>`;
+}
+function setKind(g,k){
+  if(k==="off"){
+    S.offKeys.add(g.key); S.selByColor.delete(g.key); S.hi=null; S.cfgOpen=S.threadOpen=null;
+    splitOff(); applyOrder(); return;
+  }
+  const ids=palIds(g);
+  if(k==="line"&&ids.length){
+    if(ids.every(i=>S.lineSet.has(i))) return;
+    ids.forEach(i=>{S.skipSet.delete(i);S.lineSet.add(i);});
+    if(!P.useLine){ const e=$("#pUseLine"); e.checked=true; e.dispatchEvent(new Event("change")); }
+  }else if(k==="fill"){
+    const on=ids.filter(i=>S.lineSet.has(i));
+    if(on.length) on.forEach(i=>S.lineSet.delete(i));
+    else if(!ids.length&&S.lineSet.size) S.lineSet.clear();
+    else return;
+  }else return;
+  S.hi=null; S.cfgOpen=S.threadOpen=null;
+  renderChips(); schedule(0,true);
+}
+/* 「縫わない」にした色を、形はそのままで縫うデータから外しておく。戻すときは計算し直さない */
+function splitOff(){
+  const keep=[];
+  S.groups.forEach((g,i)=>{
+    if(!S.offKeys.has(g.key)){ keep.push(g); return; }
+    const before=S.groups.slice(0,i).map(q=>q.key), after=S.groups.slice(i+1).map(q=>q.key);
+    for(const o of S.offGroups){ if(o.after.includes(g.key)) before.push(o.key); else if(o.before.includes(g.key)) after.push(o.key); }
+    S.offGroups.push({key:g.key,color:g.color,kinds:g.kinds,cids:g.cids,n:g.n,before,after,blocks:g.idx.map(j=>S.blocks[j])});
+  });
+  S.groups=keep;
+}
+function sewAgain(key){
+  const back=S.offGroups.filter(g=>g.key===key);
+  S.offKeys.delete(key); S.offGroups=S.offGroups.filter(g=>g.key!==key);
+  for(const g of back){
+    let at=-1; S.groups.forEach((q,i)=>{ if(g.before.includes(q.key)) at=i+1; });
+    if(at<0){ at=S.groups.findIndex(q=>g.after.includes(q.key)); if(at<0) at=S.groups.length; }
+    const base=S.blocks.length; S.blocks=S.blocks.concat(g.blocks);
+    S.groups.splice(at,0,{key:g.key,idx:g.blocks.map((_,j)=>base+j)});
+  }
+  S.hi=null; applyOrder(); if(S.userOrder) keepOrder();
+}
+function renderOff(){
+  const el=$("#offList"), bg=S.blocks.length||S.offGroups.length ? [...S.skipSet].filter(i=>S.pal[i]) : [];
+  $("#offBox").hidden = !S.offGroups.length && !bg.length;
+  el.innerHTML="";
+  const add=(c,t,sub,fn)=>{
+    const d=document.createElement("div"); d.className="ordrow off";
+    d.innerHTML=`<span class="sq" style="background:rgb(${c.join(",")})"></span><span class="meta">${t}<small>${sub}</small></span><button class="mv">縫う</button>`;
+    d.querySelector("button").addEventListener("click",fn); el.appendChild(d);
+  };
+  const done=new Set();
+  S.offGroups.forEach(g=>{
+    if(done.has(g.key)) return; done.add(g.key);
+    add(g.color,[...g.kinds].join("・"),"縫わない",()=>sewAgain(g.key));
+  });
+  bg.forEach(i=>add(S.pal[i],"背景",P.bgMode==="none"?"基本タブの設定で縫っている":P.bgMode==="all"?"全部縫わない":"絵の外側だけ縫わない",
+    ()=>{ S.skipSet.delete(i); renderChips(); schedule(0,true); }));
+}
 function updateMergeBtn(){
   const sel=(S.groups||[]).filter(g=>g.sel);
   const b=$("#ordMerge"); if(b) b.disabled = sel.length<2;
 }
 function applyOrder(){
-  if(!S.blocks||!S.blocks.length||!S.lineStats)return;
+  if(!S.blocks||(!S.blocks.length&&!S.offGroups.length)||!S.lineStats)return;
   const blocks=[];
   S.groups.forEach(g=>g.idx.forEach(i=>blocks.push(S.blocks[i])));
   S.blocks=blocks;
@@ -3101,7 +3285,7 @@ function drawPreview(){
   }
   if(!S.blocks.length){
     g.fillStyle="#b8ae99"; g.font="13px -apple-system,sans-serif"; g.textAlign="center";
-    g.fillText("ステッチ未生成",cssW/2,cssH/2);
+    g.fillText(S.offGroups.length?"縫う色がありません":"ステッチ未生成",cssW/2,cssH/2);
     return;
   }
   const total=S.stats.n;
@@ -3196,7 +3380,7 @@ const sig=()=>JSON.stringify([P,[...S.lineSet],[...S.skipSet],[...S.colorOpt]]);
 const hasSource=()=>!!S.imgFill || !!(P.txt||"").trim();
 function schedule(ms,force){
   clearTimeout(schedTO); schedTO=null;
-  if(!hasSource() && !S.blocks.length) return;
+  if(!hasSource() && !S.blocks.length && !S.offGroups.length) return;
   $("#btnG").disabled=false;
   if(!force && !$("#auto").checked){ $("#btnG").classList.add("need"); return; }
   schedTO=setTimeout(()=>{ schedTO=null; if(force||!running&&sig()!==lastSig) rebuild(); else if(running) again=again||true; },ms);
@@ -3206,11 +3390,11 @@ async function rebuild(mode){
   running=true; clearTimeout(schedTO); schedTO=null;
   try{
     if(!hasSource()){
-      lastSig=""; S.idx=null; S.blocks=[]; S.groups=[]; S.stats=null; renderOrder(); drawPreview();
+      lastSig=""; S.idx=null; S.blocks=[]; S.groups=[]; S.offGroups=[]; S.offKeys.clear(); S.stats=null; renderOrder(); drawPreview();
       $("#stat").innerHTML="<span>画像を選ぶか、文字を入れてください</span>";
       $("#btnG").disabled=true;
     }else{
-      const stale = !S.idx || S.newImg || S.ppm!==P.ppm || S.sizeMm!==P.sizeMm || S.kDone!==P.k;
+      const stale = !S.idx || S.newImg || S.ppm!==P.ppm || S.sizeMm!==P.sizeMm || S.kDone!==P.k || S.qDone!==P.qMode;
       if(mode==="quant" || stale){
         const fresh = mode==="quant" || !S.idx || S.newImg==="all";
         S.newImg=null;
@@ -3220,6 +3404,7 @@ async function rebuild(mode){
       const hi=S.hi, n=S.groups.length, pv=$("#play").value;
       await generate();
       restoreOrder();
+      if(S.offKeys.size){ splitOff(); if(S.offGroups.length) applyOrder(); }
       if(hi!=null && S.groups.length===n){ S.hi=hi; renderOrder(); }
       if(pv!=="1000") $("#play").value=pv;
       drawPreview();
@@ -3233,8 +3418,8 @@ async function rebuild(mode){
 /* 減色し直しても、選んだ 塗り／線／縫わない や色ごとの設定を近い色へ引き継ぐ */
 async function requantize(fresh){
   const o={pal:S.pal.map(c=>c.slice()),line:S.lineSet,skip:S.skipSet,opt:S.colorOpt,lf:S.lineColorFix,ef:S.edgeColorFix};
-  await doQuantize(); S.kDone=P.k;
-  if(fresh){ S.colorOpt=new Map(); S.userOrder=null; S.hi=null; return; }
+  await doQuantize(); S.kDone=P.k; S.qDone=P.qMode;
+  if(fresh){ S.colorOpt=new Map(); S.userOrder=null; S.hi=null; S.offKeys.clear(); return; }
   S.lineColorFix=o.lf; S.edgeColorFix=o.ef; S.colorOpt=new Map();
   const labs=o.pal.map(c=>rgb2lab(...c)), moved=new Map();
   S.pal.forEach((c,i)=>{
@@ -3250,6 +3435,7 @@ async function requantize(fresh){
   S.threadFix=new Map([...S.threadFix].map(([k,v])=>[re(k),v]));
   S.trimByColor=new Map([...S.trimByColor].map(([k,v])=>[re(k),v]));
   S.selByColor=new Set([...S.selByColor].map(re));
+  S.offKeys=new Set([...S.offKeys].map(re));
   if(S.userOrder) S.userOrder=S.userOrder.map(re);
   renderChips();
 }
