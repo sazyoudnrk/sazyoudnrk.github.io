@@ -51,11 +51,12 @@ canvas#pv{width:100%;height:100%;display:block}
 .statrow button:disabled{opacity:.4}
 .statrow .stat{flex:1 1 0;min-width:0;margin:0 0 0 4px}
 #tabs{display:flex;background:var(--panel);border-bottom:1px solid var(--line);padding:0 4px}
-#tabs button{flex:1 1 0;min-width:0;height:42px;padding:0;border:0;background:none;font-family:inherit;font-size:13.5px;
+#tabs button{flex:1 1 auto;min-width:0;height:42px;padding:0;border:0;background:none;font-family:inherit;font-size:13.5px;
   color:var(--ink-2);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
 #tabs button[aria-selected="true"]{color:var(--indigo-d);font-weight:700;border-bottom-color:var(--indigo)}
 #panel{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:var(--panel);
   padding:4px 0 calc(16px + env(safe-area-inset-bottom,0px))}
+@media(max-width:359px){#tabs{padding:0}#tabs button{font-size:11.5px}}
 .tabp[hidden]{display:none}
 .tabp h3{font-size:14px;margin:12px 14px 4px}
 @media(min-width:820px){
@@ -91,7 +92,7 @@ canvas#pv{width:100%;height:100%;display:block}
 .drop .t,.drop .d{display:block}
 .drop .t{font-size:12.5px;font-weight:600;line-height:1.25}
 .drop .d{font-size:10.5px;color:var(--ink-2);line-height:1.4;margin-top:2px}
-.drop img{width:100%;height:72px;object-fit:contain;margin-top:8px;background:#fff;border-radius:5px}
+.drop img{width:100%;height:46px;object-fit:contain;margin-top:8px;background:#fff;border-radius:5px}
 .drop input{display:none}
 .drop .clear{position:absolute;top:6px;right:8px;font-size:11px;color:var(--ink-2);
   background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
@@ -173,16 +174,7 @@ canvas#pv{width:100%;height:100%;display:block}
 .presets button.on{background:var(--indigo);border-color:var(--indigo-d);color:#fff;font-weight:600}
 .presets .note{font-size:11.5px;color:var(--ink-2);width:100%;margin:2px 0 0;line-height:1.45}
 .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px}
-.chip{
-  display:flex;align-items:center;gap:6px;border:1px solid var(--line);
-  border-radius:7px;padding:5px 8px 5px 5px;background:#fff;font-size:12px;cursor:pointer
-}
-.chip.line{border-color:var(--indigo);background:#e8eef7;box-shadow:inset 0 0 0 1px var(--indigo)}
-.chip .sq{width:22px;height:22px;border-radius:4px;border:1px solid rgba(0,0,0,.15)}
-.chip .tag{color:var(--ink-2);font-variant-numeric:tabular-nums}
-.chip.line .tag{color:var(--indigo-d);font-weight:600}
-.chip.skip{opacity:.5;border-style:dashed}
-.chip.skip .tag{text-decoration:line-through}
+.pal{width:38px;height:38px;border-radius:7px;border:1px solid rgba(0,0,0,.18)}
 .hint{font-size:12px;color:var(--ink-2);margin:6px 0 0;line-height:1.5}
 
 #status{
@@ -217,7 +209,7 @@ canvas#pv{width:100%;height:100%;display:block}
 </div>
 
 <nav id="tabs" role="tablist">
-  <button role="tab" data-t="img">画像</button>
+  <button role="tab" data-t="img">画像・減色</button>
   <button role="tab" data-t="base">基本</button>
   <button role="tab" data-t="fill">塗り</button>
   <button role="tab" data-t="line">線</button>
@@ -251,9 +243,9 @@ canvas#pv{width:100%;height:100%;display:block}
       <input type="file" id="fEdge" accept="image/*">
     </label>
   </div>
-  <p class="hint" id="modeHint">塗り画像だけでも動く。その場合は減色後のパレットから線の色を指定する。</p>
+  <p class="hint" id="modeHint">塗り画像だけでも動く。</p>
     </div>
-    <h3>パレット</h3>
+    <h3>減色</h3>
     <div class="body">
       <div class="row" style="display:block"><span class="lb">減色のしかた</span>
         <div class="seg wide" id="qSeg">
@@ -266,7 +258,7 @@ canvas#pv{width:100%;height:100%;display:block}
       <div class="row"><span class="lb">色数の上限<small>多いほど糸替えが増える</small></span>
         <input type="range" id="pK" min="2" max="14" step="1" value="8"><span class="val" id="vK"></span></div>
       <div class="chips" id="chips"></div>
-      <p class="hint" id="palHint">タップで「線」に切り替え。線に指定した色は塗らずに、中心線をたどってサテン／ランニングで縫う。</p>
+      <p class="hint" id="palHint">画像を選ぶと、減色した色がここに並ぶ。</p>
       <div class="ordact"><button id="btnQ">減色をやり直す</button></div>
     </div>
   </section>
@@ -302,7 +294,7 @@ canvas#pv{width:100%;height:100%;display:block}
         <input type="range" id="pTrim" min="1" max="20" step="0.5" value="5"><span class="val" id="vTrim"></span></div>
       <div class="row"><span class="lb">隠れる渡りは切らない<small>あとから他の色に覆われる渡りは糸を切らずに残す</small></span>
         <label class="sw"><input type="checkbox" id="pCover"><i></i></label></div>
-      <div class="row"><span class="lb">背景の扱い<small>パレットで「背景」にした色をどうするか</small></span>
+      <div class="row"><span class="lb">背景の扱い<small>「順番」タブの⚙で「背景」にした色をどうするか</small></span>
         <select id="pBg">
           <option value="outside" selected>外側だけ縫わない</option>
           <option value="all">全部縫わない</option>
@@ -527,7 +519,7 @@ canvas#pv{width:100%;height:100%;display:block}
       <p>3枚は同じサイズ・同じ位置で書き出してください。透明部分は「外側なら縫わない／内側なら背景色で埋める」と判定します。</p>
 
       <h4>2. 色を決めて調整する</h4>
-      <p>画像を選ぶと自動で減色してステッチを作ります。<b>塗り／線／縫わない</b> は「順番」タブで色ごとに切り替えます。絵の外側の色は「画像」タブのパレットで「背景」にすると、外側だけ縫いません。</p>
+      <p>画像を選ぶと自動で減色してステッチを作ります。<b>塗り／線／縫わない</b> は「順番」タブで色ごとに切り替えます。絵の外側の色は自動で「背景」になり、外側だけ縫いません。違う色を背景にしたいときは、「順番」タブの⚙で「背景にする」をオンに。</p>
       <p>プレビューの下の<b>戻す／やり直す</b>で、設定・色の指定・縫う順・画像の差し替えを行き来できます（最大60手。ページを閉じると消えます）。</p>
       <p>プレビューは上に固定されています。下のタブで設定を変えると、少し待って自動で作り直します。重いときは右上の<b>自動</b>を切り、変え終わってから<b>生成</b>を押してください。</p>
 
@@ -598,7 +590,7 @@ canvas#pv{width:100%;height:100%;display:block}
 
 <script>
 "use strict";
-const APP_VERSION="1.6", APP_DATE="2026-12-20";   // 更新したらここを変える
+const APP_VERSION="1.6.1", APP_DATE="2026-12-20";   // 更新したらここを変える
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const tick=()=>new Promise(r=>setTimeout(r,0));
 $("#ver").textContent="v"+APP_VERSION; $("#ver").title=APP_DATE;
@@ -765,7 +757,7 @@ hookDrop("#fEdge","#thEdge","#dropEdge","imgEdge");
 function updateModeHint(){
   const t=[];
   t.push(S.imgLine ? "線画レイヤーの濃い部分を線として縫う。塗り画像から線を抜いてある場合は「線の下の塗り」を “塗り画像のまま使う” に。"
-                   : "線はパレットから指定する（線を使わなくてもよい）。");
+                   : "線として縫いたい色は「順番」タブで「線」にする。");
   if(S.imgEdge) t.push("枠線は他が全部終わったあと、いちばん最後に縫う。");
   $("#modeHint").textContent = t.join(" ");
 }
@@ -1704,26 +1696,10 @@ async function doQuantize(){
   say(`${S.pal.length}色に減色`);
 }
 
-function renderChips(){
+function renderChips(){                     // 減色した色を見せるだけ。縫い方は「順番」タブで決める
   const el=$("#chips"); if(!el)return;
-  el.innerHTML="";
-  const stateOf=i=>S.skipSet.has(i)?"skip":(S.lineSet.has(i)?"line":"fill");
-  const label={fill:"塗り",line:"線",skip:"背景"};
-  S.pal.forEach((c,i)=>{
-    const st=stateOf(i);
-    const b=document.createElement("button");
-    b.className="chip "+st;
-    b.innerHTML=`<span class="sq" style="background:rgb(${c.join(",")})"></span><span class="tag">${label[st]}</span>`;
-    b.addEventListener("click",()=>{
-      const s=stateOf(i);
-      S.lineSet.delete(i); S.skipSet.delete(i);
-      if(s==="fill") S.lineSet.add(i);
-      else if(s==="line") S.skipSet.add(i);
-      renderChips(); schedule(150);
-    });
-    el.appendChild(b);
-  });
-  $("#palHint").textContent = "タップで 塗り → 線 → 背景 と切り替わる。「背景」は絵の外側だけ縫わない色。特定の色を縫わないようにするのは「順番」タブで。";
+  el.innerHTML=S.pal.map(c=>`<span class="pal" style="background:rgb(${c.join(",")})"></span>`).join("");
+  $("#palHint").textContent = S.pal.length ? `${S.pal.length}色。塗り／線／縫わない は「順番」タブで決める。` : "画像を選ぶと、減色した色がここに並ぶ。";
 }
 
 
@@ -3091,6 +3067,8 @@ function renderOrder(){
         `<span class="val">${(o.dens??P.dens).toFixed(2)}mm</span></div>`+
         `<div class="row"><span class="lb">下打ち</span>`+
         `<label class="sw"><input type="checkbox" data-o="underlay" ${(o.underlay??P.underlay)?"checked":""}><i></i></label></div>`+
+        (palIds(g).length?`<div class="row"><span class="lb">背景にする<small>絵の外側にあるこの色だけ縫わない</small></span>`+
+        `<label class="sw"><input type="checkbox" data-bg ${palIds(g).every(c=>S.skipSet.has(c))?"checked":""}><i></i></label></div>`:"")+
         "";
       box.querySelectorAll("[data-o]").forEach(inp=>inp.addEventListener("input",()=>{
         const cur=S.colorOpt.get(g.cid)||{};
@@ -3103,6 +3081,11 @@ function renderOrder(){
         if(v) v.textContent = k==="angle"?(cur.angle==null?"共通":cur.angle+"°"):cur.dens.toFixed(2)+"mm";
         schedule(450);
       }));
+      const bg=box.querySelector("[data-bg]");
+      if(bg) bg.addEventListener("change",()=>{
+        palIds(g).forEach(c=>{ if(bg.checked){S.skipSet.add(c);S.lineSet.delete(c);} else S.skipSet.delete(c); });
+        schedule(0,true);
+      });
       el.appendChild(box);
     }
   });
