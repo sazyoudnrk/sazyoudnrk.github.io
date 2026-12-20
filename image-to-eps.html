@@ -45,6 +45,11 @@ header button.act.need{background:var(--thread);color:#26231e}
 canvas#pv{width:100%;height:100%;display:block}
 #zoomBtn{position:absolute;right:6px;top:6px;font-family:inherit;font-size:12px;padding:6px 10px;border-radius:7px;
   border:1px solid var(--line);background:rgba(251,248,241,.9);color:var(--ink);cursor:pointer}
+.statrow{display:flex;align-items:center;gap:6px;margin-top:5px}
+.statrow button{flex:0 0 auto;font-family:inherit;font-size:12.5px;padding:6px 10px;border-radius:7px;
+  border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.statrow button:disabled{opacity:.4}
+.statrow .stat{flex:1 1 0;min-width:0;margin:0 0 0 4px}
 #tabs{display:flex;background:var(--panel);border-bottom:1px solid var(--line);padding:0 4px}
 #tabs button{flex:1 1 0;min-width:0;height:42px;padding:0;border:0;background:none;font-family:inherit;font-size:13.5px;
   color:var(--ink-2);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
@@ -139,6 +144,8 @@ canvas#pv{width:100%;height:100%;display:block}
 .ordrow.off .mv{flex:0 0 auto;width:auto;padding:0 16px}
 #offBox h4{font-size:13px;margin:14px 0 6px;color:var(--ink-2)}
 .ordrow .mv{order:2;flex:1 1 0;height:34px}
+#expName{width:100%;margin-top:4px;font-family:inherit;font-size:16px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+#expFile{word-break:break-all;color:var(--ink)}
 .threadbox{border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:var(--panel);margin:-2px 0 4px}
 .threadgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin-top:6px}
 .threadgrid button{aspect-ratio:1;border-radius:5px;border:1px solid rgba(0,0,0,.15);padding:0;cursor:pointer;position:relative}
@@ -202,7 +209,11 @@ canvas#pv{width:100%;height:100%;display:block}
   <div class="canvaswrap"><canvas id="pv"></canvas>
     <button id="zoomBtn" aria-label="プレビューの大きさを変える">拡大</button>
     <div id="status"></div></div>
-  <div class="stat" id="stat"><span>画像を選ぶか、文字を入れてください</span></div>
+  <div class="statrow">
+    <button id="undoBtn" disabled>戻す</button>
+    <button id="redoBtn" disabled>やり直す</button>
+    <div class="stat" id="stat"><span>画像を選ぶか、文字を入れてください</span></div>
+  </div>
 </div>
 
 <nav id="tabs" role="tablist">
@@ -487,6 +498,9 @@ canvas#pv{width:100%;height:100%;display:block}
   <section class="tabp" data-t="save" role="tabpanel" hidden>
     <h3>刺しゅうデータの書き出し</h3>
     <div class="body">
+      <div class="row" style="display:block"><span class="lb">名前</span>
+        <input type="text" id="expName" maxlength="40" placeholder="例：でんでん" autocomplete="off" enterkeyhint="done">
+        <p class="hint">ファイル名：<b id="expFile"></b></p></div>
       <div class="ordact"><button id="expPes">PESで書き出す</button></div>
       <p class="hint" id="pesInfo">押すと .pes を保存します。糸色はブラザーの64色パレットに丸めます。</p>
       <p class="hint">iPhoneでは共有シートが開くので「ファイルに保存」を選び、Artspiraの「インポート」から読み込んでください。</p>
@@ -514,6 +528,7 @@ canvas#pv{width:100%;height:100%;display:block}
 
       <h4>2. 色を決めて調整する</h4>
       <p>画像を選ぶと自動で減色してステッチを作ります。<b>塗り／線／縫わない</b> は「順番」タブで色ごとに切り替えます。絵の外側の色は「画像」タブのパレットで「背景」にすると、外側だけ縫いません。</p>
+      <p>プレビューの下の<b>戻す／やり直す</b>で、設定・色の指定・縫う順・画像の差し替えを行き来できます（最大60手。ページを閉じると消えます）。</p>
       <p>プレビューは上に固定されています。下のタブで設定を変えると、少し待って自動で作り直します。重いときは右上の<b>自動</b>を切り、変え終わってから<b>生成</b>を押してください。</p>
 
       <h4>3. プリセット</h4>
@@ -529,7 +544,7 @@ canvas#pv{width:100%;height:100%;display:block}
       </ul>
 
       <h4>5. 書き出し</h4>
-      <p>「PESで書き出す」で .pes を保存 → Artspiraの<b>インポート</b>から読み込み → PP1へ転送。糸色はブラザーの64色に丸められ、書き出し後に対応表が出ます。</p>
+      <p>「保存」タブで名前を入れて「PESで書き出す」を押すと、pp1-日付-名前.pes を保存 → Artspiraの<b>インポート</b>から読み込み → PP1へ転送。糸色はブラザーの64色に丸められ、書き出し後に対応表が出ます。</p>
 
       <h4>文字を入れる</h4>
       <p>「文字」タブにテキストを入れると、書体の輪郭をそのまま刺しゅうにします。画像なしで文字だけでも作れます。</p>
@@ -583,7 +598,7 @@ canvas#pv{width:100%;height:100%;display:block}
 
 <script>
 "use strict";
-const APP_VERSION="1.5", APP_DATE="2026-12-20";   // 更新したらここを変える
+const APP_VERSION="1.6", APP_DATE="2026-12-20";   // 更新したらここを変える
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const tick=()=>new Promise(r=>setTimeout(r,0));
 $("#ver").textContent="v"+APP_VERSION; $("#ver").title=APP_DATE;
@@ -1634,6 +1649,7 @@ function quantizeFlat(imd,k,mode,ppm){
 async function doQuantize(){
   if(!S.imgFill){
     if((P.txt||"").trim()){        // 文字だけでも作れる
+      S.base=null;
       S.ppm=P.ppm; S.sizeMm=P.sizeMm;
       S.W=S.H=Math.round(P.sizeMm*P.ppm);
       S.idx=new Int32Array(S.W*S.H).fill(-1); S.pal=[];
@@ -1648,6 +1664,7 @@ async function doQuantize(){
   busy("減色中…"); await tick();
   const {fill,line,edge}=rasterize();
   const W=S.W,H=S.H;
+  S.base=null;
   S.lineSrc = line; S.edgeSrc = edge;
   S.lineMask = null; S.edgeMask = null;
   const q=P.qMode==="std" ? quantize(fill,P.k,null) : quantizeFlat(fill,P.k,P.qMode,S.ppm);
@@ -2918,6 +2935,12 @@ function downloadBin(bytes,filename){
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
 }
 
+/* pp1-yyyymmdd-名前.pes（日付は書き出す日。ファイル名に使えない文字は除く） */
+function pesFileName(){
+  const d=new Date(), p=n=>String(n).padStart(2,"0");
+  const name=$("#expName").value.normalize("NFC").replace(/[\\\/:*?"<>|#%\u0000-\u001f]/g,"").trim().replace(/\s+/g,"_").replace(/^\.+|\.+$/g,"");
+  return `pp1-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}${name?"-"+name:""}.pes`;
+}
 function exportPES(){
   if(running||(schedTO&&sig()!==lastSig)){ say("作り直し中です。終わってからもう一度押してください"); return; }
   if($("#btnG").classList.contains("need")){ say("変更が未反映です。先に「生成」を押してください"); return; }
@@ -2926,7 +2949,8 @@ function exportPES(){
   try{ r=writePES("PP1PUNCH"); }
   catch(e){ say("書き出しに失敗: "+e.message); return; }
   if(!r){ say("データが空です"); return; }
-  downloadBin(r.bytes, "pp1-punch.pes");
+  const fname=pesFileName(); $("#expFile").textContent=fname;
+  downloadBin(r.bytes, fname);
   const kb=(r.bytes.length/1024).toFixed(0);
   $("#pesInfo").innerHTML =
     `<b>${kb}KB</b> ・ ${r.cmds.length.toLocaleString()}命令 ・ ${r.colors.length}色<br>`+
@@ -3413,6 +3437,7 @@ async function rebuild(mode){
   }catch(e){ console.error(e); say("生成に失敗: "+(e&&e.message?e.message:e)); }
   running=false;
   if(again&&again!=="quant"&&sig()===lastSig&&!S.newImg) again=false;
+  if(!again&&!HIST.busy){ commit(); if(HIST.want){ const w=Math.sign(HIST.want); HIST.want-=w; travel(w); } }
   if(again){ const m=again; again=false; if(m==="quant"||$("#auto").checked) rebuild(m); else $("#btnG").classList.add("need"); }
 }
 /* 減色し直しても、選んだ 塗り／線／縫わない や色ごとの設定を近い色へ引き継ぐ */
@@ -3464,6 +3489,83 @@ $("#auto").addEventListener("change",()=>{ if($("#auto").checked&&$("#btnG").cla
   $("#panel").addEventListener("input",e=>{ if(own(e)) schedule(e.target.id==="pTxt"?600:450); });
   $("#panel").addEventListener("change",e=>{ if(own(e)) schedule(60); });
 }
+/* ---------------- 戻す・やり直す ----------------
+   設定・色の指定・縫う順・画像をまとめて1つの状態として覚える。
+   減色の結果は毎回少し変わるので、計算し直さずに同じものを持っておく */
+const HIST={list:[],pos:-1,want:0,busy:false};
+function snapshot(){
+  if(!S.base) S.base={idx:S.idx,W:S.W,H:S.H,ppm:S.ppm,sizeMm:S.sizeMm,lineSrc:S.lineSrc,edgeSrc:S.edgeSrc,
+    srcCanvas:S.srcCanvas,k:S.kDone,q:S.qDone,imgFill:S.imgFill,imgLine:S.imgLine,imgEdge:S.imgEdge,id:(HIST.n=(HIST.n||0)+1)};
+  const v={}; for(const id of CFG_IDS){ const e=$("#"+id); if(e) v[id]= e.type==="checkbox"?e.checked:e.value; }
+  const on=$("#presets button.on");
+  const m={pal:S.pal.map(c=>c.slice()),line:[...S.lineSet].sort(),skip:[...S.skipSet].sort(),off:[...S.offKeys].sort(),
+    opt:[...S.colorOpt].map(([k,o])=>[k,Object.assign({},o)]),thread:[...S.threadFix],trim:[...S.trimByColor],
+    order:S.userOrder?S.userOrder.slice():null,lf:S.lineColorFix||null,ef:S.edgeColorFix||null};
+  return {base:S.base,v,m,preset:on?on.dataset.p:"",note:$("#presetNote").textContent,sig:S.base.id+JSON.stringify([v,m])};
+}
+function commit(){
+  if(HIST.busy||running||!S.idx||!hasSource()) return;
+  const h=snapshot(); if(HIST.pos>=0&&HIST.list[HIST.pos].sig===h.sig) return;
+  HIST.list.length=HIST.pos+1; HIST.list.push(h);
+  while(HIST.list.length>60 || new Set(HIST.list.map(x=>x.base)).size>6) HIST.list.shift();   // メモリを使いすぎない
+  HIST.pos=HIST.list.length-1; histButtons();
+}
+function histButtons(){
+  $("#undoBtn").disabled = HIST.pos<=0; $("#redoBtn").disabled = HIST.pos>=HIST.list.length-1;
+}
+function whatChanged(a,b){
+  if(a.base.imgFill!==b.base.imgFill||a.base.imgLine!==b.base.imgLine||a.base.imgEdge!==b.base.imgEdge) return "画像";
+  if(a.preset!==b.preset) return "プリセット";
+  const d=CFG_IDS.filter(i=>a.v[i]!==b.v[i]);
+  if(d.length===1){
+    if(d[0]==="pTxt") return "文字";
+    const row=$("#"+d[0]).closest(".row"), lb=row&&row.querySelector(".lb"); if(lb) return lb.firstChild.textContent.trim();
+  }
+  if(d.length) return "設定";
+  const n={line:"塗り／線",skip:"背景",off:"縫わない色",opt:"色ごとの設定",thread:"糸色",trim:"糸切り",order:"縫う順"};
+  for(const k of ["off","line","skip","opt","thread","trim"]) if(JSON.stringify(a.m[k])!==JSON.stringify(b.m[k])) return n[k];
+  return JSON.stringify(a.m.pal)!==JSON.stringify(b.m.pal) ? "色のまとめ" : n.order;
+}
+async function travel(d){
+  clearTimeout(schedTO); schedTO=null;
+  if(running||HIST.busy){ HIST.want+=d; again=false; return; }
+  commit();                                  // まだ記録していない変更も、やり直せるように残す
+  const to=HIST.pos+d; if(to<0||to>=HIST.list.length) return;
+  const from=HIST.list[HIST.pos], h=HIST.list[to]; HIST.pos=to; HIST.busy=true;
+  for(const [id,val] of Object.entries(h.v)){
+    const e=$("#"+id); if((e.type==="checkbox"?e.checked:e.value)===val) continue;
+    if(id==="pTrimPol"){ e.value=val; P.trimPolicy=val; continue; }
+    if(e.type==="checkbox"){ e.checked=val; e.dispatchEvent(new Event("change")); }
+    else { e.value=val; e.dispatchEvent(new Event(e.tagName==="SELECT"?"change":"input")); }
+  }
+  const b=h.base, m=h.m;
+  Object.assign(S,{base:b,idx:b.idx,W:b.W,H:b.H,ppm:b.ppm,sizeMm:b.sizeMm,lineSrc:b.lineSrc,edgeSrc:b.edgeSrc,srcCanvas:b.srcCanvas,
+    kDone:b.k,qDone:b.q,imgFill:b.imgFill,imgLine:b.imgLine,imgEdge:b.imgEdge,newImg:null,
+    pal:m.pal.map(c=>c.slice()),lineSet:new Set(m.line),skipSet:new Set(m.skip),offKeys:new Set(m.off),
+    colorOpt:new Map(m.opt.map(([k,o])=>[k,Object.assign({},o)])),threadFix:new Map(m.thread),trimByColor:new Map(m.trim),
+    userOrder:m.order?m.order.slice():null,lineColorFix:m.lf?m.lf.slice():null,edgeColorFix:m.ef?m.ef.slice():null,
+    hi:null,cfgOpen:null,threadOpen:null});
+  S.selByColor.clear();
+  for(const [im,th,dr] of [["imgFill","#thFill","#dropFill"],["imgLine","#thLine","#dropLine"],["imgEdge","#thEdge","#dropEdge"]]){
+    $(th).hidden=!S[im]; if(S[im]) $(th).src=S[im].src; $(dr).classList.toggle("on",!!S[im]);
+  }
+  updateModeHint(); renderChips();
+  $$("#presets button").forEach(x=>x.classList.toggle("on",x.dataset.p===h.preset)); $("#presetNote").textContent=h.note;
+  histButtons();
+  try{ await rebuild(); } finally { HIST.busy=false; }
+  say((d<0?"戻しました：":"やり直しました：")+whatChanged(from,h));
+  if(HIST.want){ const w=Math.sign(HIST.want); HIST.want-=w; travel(w); }
+}
+$("#undoBtn").addEventListener("click",()=>travel(-1));
+$("#redoBtn").addEventListener("click",()=>travel(1));
+document.addEventListener("keydown",e=>{
+  if(!(e.metaKey||e.ctrlKey)||["pTxt","expName"].includes(e.target.id)) return;
+  const k=e.key.toLowerCase(); if(k!=="z"&&k!=="y") return;
+  e.preventDefault(); travel(k==="y"||e.shiftKey?1:-1);
+});
+/* 作り直しを伴わない操作（縫わない・順番・糸色・糸切りなど）もここで記録する */
+const later=()=>setTimeout(()=>{ if(!schedTO) commit(); },0);
+$("#panel").addEventListener("click",later); $("#panel").addEventListener("change",later);
 /* タブ */
 let tabNow="", tabBack="img"; const tabY={};
 function showTab(k){
@@ -3500,6 +3602,8 @@ $$("#bg button").forEach(b=>b.addEventListener("click",()=>{
   b.setAttribute("aria-pressed","true"); bgColor=b.dataset.v; resetFabric(); drawPreview();
 }));
 $("#expPes").addEventListener("click",exportPES);
+{const u=()=>$("#expFile").textContent=pesFileName(); $("#expName").addEventListener("input",u); u();
+ $("#expName").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.isComposing) e.target.blur(); });}
 $("#cfgOut").addEventListener("click",exportConfig);
 $("#cfgInBtn").addEventListener("click",e=>{e.preventDefault();$("#cfgIn").click();});
 $("#cfgIn").addEventListener("change",e=>{const f=e.target.files[0]; if(f)importConfig(f); e.target.value="";});
