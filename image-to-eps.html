@@ -257,14 +257,14 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
     </div>
     <h3>毛足対策（ノックダウン）</h3>
     <div class="body">
-      <div class="row"><span class="lb">ノックダウンを縫う<small>最初に、目などの範囲より少し外まで粗い格子で毛を寝かせる</small></span>
+      <div class="row"><span class="lb">ノックダウンを縫う<small>最初に、目などの範囲の内側だけに粗い格子を縫って毛を寝かせる（上のパーツで隠れる）</small></span>
         <label class="sw"><input type="checkbox" id="pKd" checked><i></i></label></div>
       <div class="row"><span class="lb">糸の色<small>布と同じ色に</small></span>
         <input type="color" id="pKdCol" value="#f2eee6"></div>
       <div class="row"><span class="lb">格子の間隔</span>
         <input type="range" id="pKdSp" min="1" max="4" step="0.1" value="2"><span class="val" id="vKdSp"></span></div>
-      <div class="row"><span class="lb">はみ出す幅</span>
-        <input type="range" id="pKdMg" min="0" max="3" step="0.1" value="1"><span class="val" id="vKdMg"></span></div>
+      <div class="row"><span class="lb">縁から内側へ下げる幅<small>絵の外には出ない</small></span>
+        <input type="range" id="pKdMg" min="0.2" max="2" step="0.1" value="0.5"><span class="val" id="vKdMg"></span></div>
       <p class="hint">毛足のある布では、上に水溶性シート（トッピング）を重ねて縫うと沈みにくい。</p>
     </div>
     </div>
@@ -579,7 +579,7 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
       <h4>2. 色を決めて調整する</h4>
       <p>画像を選ぶと自動で減色してステッチを作ります。<b>塗り／線／縫わない</b> は「順番」タブで色ごとに切り替えます。絵の外側の色は自動で「背景」になり、外側だけ縫いません。違う色を背景にしたいときは、「順番」タブの⚙で「背景にする」をオンに。</p>
       <p>プレビューの下の<b>戻す／やり直す</b>で、設定・色の指定・縫う順・画像の差し替えを行き来できます（最大60手。ページを閉じると消えます）。</p>
-      <p><b>ぬいモード</b>（「画像・減色」タブで切り替え）：白目・目の塗り・目の輪郭・瞳孔・まぶた・ハイライト…と、パーツごとに同じキャンバスサイズの透過PNGを入れます。パーツごとに縫い方（タタミ／線サテン／髪＝走り縫いで1本なぞってからサテン／縦サテン／走り縫い）を選べ、上から順に縫います。縦サテンは上の縁から下の縁まで1本で縫い、設定より長い所はロング＆ショートで段に分けます。毛足のある布用に、最初にノックダウン（粗い格子）を縫います。</p>
+      <p><b>ぬいモード</b>（「画像・減色」タブで切り替え）：白目・目の塗り・目の輪郭・瞳孔・まぶた・ハイライト…と、パーツごとに同じキャンバスサイズの透過PNGを入れます。パーツごとに縫い方（タタミ／線サテン／髪＝走り縫いで1本なぞってからサテン／縦サテン／走り縫い）を選べ、上から順に縫います。縦サテンは上の縁から下の縁まで1本で縫い、設定より長い所はロング＆ショートで段に分けます。毛足のある布用に、最初にノックダウン（粗い格子）を絵の範囲の内側だけに縫います。線サテンは線の太り・細りに合わせて振り幅が変わります。</p>
       <p>プレビューは枠全体を表示します。文字や絵は<b>ドラッグで移動、2本指で拡大縮小</b>できます（文字に触れると文字、それ以外は絵が動く）。</p>
       <p>プレビューは上に固定されています。下のタブで設定を変えると、少し待って自動で作り直します。重いときは右上の<b>自動</b>を切り、変え終わってから<b>生成</b>を押してください。</p>
 
@@ -652,7 +652,7 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
 
 <script>
 "use strict";
-const APP_VERSION="1.9.3", APP_DATE="2026-12-20";   // 更新したらここを変える
+const APP_VERSION="1.9.4", APP_DATE="2026-12-20";   // 更新したらここを変える
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const tick=()=>new Promise(r=>setTimeout(r,0));
 $("#ver").textContent="v"+APP_VERSION; $("#ver").title=APP_DATE;
@@ -1191,6 +1191,47 @@ function edt2(m,W,H){ // 前景(1)からの距離の2乗（Felzenszwalb）
   for(let x=0;x<W;x++){for(let y=0;y<H;y++)f[y]=m[y*W+x]?0:INF;one(H);for(let y=0;y<H;y++)g[y*W+x]=d[y]}
   for(let y=0;y<H;y++){for(let x=0;x<W;x++)f[x]=g[y*W+x];one(W);for(let x=0;x<W;x++)g[y*W+x]=d[x]}
   return g;
+}
+/* ぬい用サテン：中心線から左右それぞれ実際の縁まで測って振る。
+   線の太り・細り・先の尖りをそのまま縫う（太さを一律にしない） */
+function shapeSatinBlocks(mask,color,W,H,ppm,O){
+  const dist=distTransform(mask,W,H);
+  const segs=textSegs(mask,dist,W,H,ppm,Object.assign({},O,{minSW:0.05}));
+  const px=v=>(v+S.sizeMm/2)*ppm;
+  const inM=(x,y)=>{const a=Math.round(x),b=Math.round(y);return a>=0&&b>=0&&a<W&&b<H&&mask[b*W+a]===1;};
+  const ray=(x,y,nx,ny,cap)=>{let t=0;while(t<cap&&inM(x+nx*(t+0.25),y+ny*(t+0.25)))t+=0.25;return t;};
+  const sm=a=>{let v=a.slice();for(let k=0;k<2;k++){const q=v.slice();for(let i=1;i<v.length-1;i++)q[i]=(v[i-1]+2*v[i]+v[i+1])/4;v=q;}return v;};
+  const outs=[];
+  for(const s of segs){
+    const rp=resample(s.pts,O.pitch); if(rp.length<2) continue;
+    const N=[],A=[],B=[];
+    for(let i=0;i<rp.length;i++){
+      const a=rp[Math.max(0,i-2)], b=rp[Math.min(rp.length-1,i+2)];
+      let tx=b[0]-a[0],ty=b[1]-a[1]; const L=Math.hypot(tx,ty)||1e-9; tx/=L;ty/=L;
+      const nx=-ty,ny=tx, X=px(rp[i][0]),Y=px(rp[i][1]), cap=O.satMax/2*ppm;
+      N.push([nx,ny]); A.push(ray(X,Y,nx,ny,cap)/ppm); B.push(ray(X,Y,-nx,-ny,cap)/ppm);
+    }
+    const a2=sm(A), b2=sm(B), avg=(a2.reduce((p,v)=>p+v,0)+b2.reduce((p,v)=>p+v,0))/rp.length;
+    let pts=[];
+    if(avg<O.satW*0.75) pts=makeRun(s.pts,O.runLen,true);
+    else for(let i=0;i<rp.length;i++){
+      const [nx,ny]=N[i], up=i%2===0, h=Math.max(0.08,(up?a2[i]:b2[i])-0.03)*(up?1:-1);
+      pts.push([rp[i][0]+nx*h, rp[i][1]+ny*h]);
+    }
+    if(pts&&pts.length>=2) outs.push(pts);
+  }
+  // 近い順につなぐ
+  const st=[], jm=[]; const used=new Array(outs.length).fill(false); let cur=null;
+  for(let k=0;k<outs.length;k++){
+    let bi=-1,bd=1e9,rev=false;
+    outs.forEach((o,i)=>{ if(used[i])return; if(!cur){bi=i;bd=0;return;}
+      const d0=Math.hypot(o[0][0]-cur[0],o[0][1]-cur[1]), d1=Math.hypot(o[o.length-1][0]-cur[0],o[o.length-1][1]-cur[1]);
+      if(d0<bd){bd=d0;bi=i;rev=false} if(d1<bd){bd=d1;bi=i;rev=true} });
+    used[bi]=true; const o=rev?outs[bi].slice().reverse():outs[bi];
+    if(st.length) jm.push(st.length-1);
+    for(const p of o) st.push(p); cur=st[st.length-1];
+  }
+  return st.length>2?[{type:"line",color,colorIdx:-3,region:"textline",stitches:st,jumps:jm,mustCut:jm.slice()}]:[];
 }
 function scanFill(comp,compId,W,H,box,angleDeg,spacingMm,maxLenMm,startPt,allowRoute){
   const ppm=S.ppm;
@@ -3560,19 +3601,23 @@ async function generateNui(){
   const tail=()=>blocks.length?blocks[blocks.length-1].stitches[blocks[blocks.length-1].stitches.length-1]:null;
   const parts=S.nuiParts.filter(p=>p.data);
   // ノックダウン：全パーツを合わせた範囲を少し広げて、縦横の粗い格子
+  S.kdUnion=null;
   if(P.kd&&parts.length){
     busy("ノックダウンを作っています…"); await tick();
     const u=new Uint8Array(n);
     for(const p of parts){ const d=p.data.data; for(let i=0;i<n;i++) if(d[i*4+3]>=128) u[i]=1; }
-    // 丸く広げる（ユークリッド距離）。四角く広げると角が出っ張って格子の端が四角く見える
-    const R=P.kdMg*ppm, ki=new Int32Array(n).fill(-1), d2=edt2(u,W,H);
-    for(let i=0;i<n;i++) if(d2[i]<=R*R+0.5) ki[i]=0;
+    // 絵の範囲を内側へ丸く縮めた所だけに縫う。外には出さない
+    const R=Math.max(0.2,P.kdMg)*ppm, ki=new Int32Array(n).fill(-1), bg=new Uint8Array(n);
+    for(let i=0;i<n;i++) bg[i]=u[i]?0:1;
+    const d2=edt2(bg,W,H);
+    for(let i=0;i<n;i++) if(u[i]&&d2[i]>=R*R) ki[i]=0;
+    S.kdUnion=u;
     const L=labelComponents(ki,W,H), kc=hex2rgb(P.kdCol);
     for(const c of L.list){
       if(c.n<1*ppm*ppm) continue;
       const box={x0:c.x0-1,y0:c.y0-1,x1:c.x1+1,y1:c.y1+1};
       // 先に外周を1周なぞって、格子の端と折り返しをそろえる
-      const cr=contourRun(L.comp,c.id,W,H,box,ppm,0.15,2,tail());
+      const cr=contourRun(L.comp,c.id,W,H,box,ppm,0.15,1.2,tail());
       if(cr&&cr.stitches&&cr.stitches.length>2) blocks.push({type:"underlay",color:kc,colorIdx:900,region:"kd"+c.id+"_o",part:"ノックダウン",...cr});
       for(const a of [0,90]){
         const f=scanFill(L.comp,c.id,W,H,box,a,P.kdSp,3.5,tail(),true);
@@ -3617,7 +3662,7 @@ async function generateNui(){
           const cm=new Uint8Array(n); for(let i=0;i<n;i++) if(L.comp[i]===c.id) cm[i]=1;
           const st={paths:0,satin:0,run:0};
           const runs=buildLineBlocks(cm,col,W,H,ppm,st,"text",Object.assign({},LPn,{satW:99,runLen:Math.min(2,P.runLen)}));
-          const sats=buildLineBlocks(cm,col,W,H,ppm,st,"text",Object.assign({},LPn,{satW:0}));
+          const sats=shapeSatinBlocks(cm,col,W,H,ppm,Object.assign({},LPn,{satW:0}));
           for(const b of runs){ b.type="underlay"; blocks.push(tag(b)); }
           const end=tail();
           for(const b of sats){
@@ -3630,7 +3675,9 @@ async function generateNui(){
       } else {
         const O=Object.assign({},LPn, p.kind==="run"?{satW:99}:{});
         const st={paths:0,satin:0,run:0};
-        for(const b of buildLineBlocks(m,col,W,H,ppm,st,"text",O)) blocks.push(tag(b));
+        const bl=p.kind==="run"?buildLineBlocks(m,col,W,H,ppm,st,"text",O):shapeSatinBlocks(m,col,W,H,ppm,O);
+        if(p.kind!=="run") st.satin+=bl.length;
+        for(const b of bl) blocks.push(tag(b));
         ls.paths+=st.paths; ls.satin+=st.satin; ls.run+=st.run;
       }
     });
@@ -3638,6 +3685,21 @@ async function generateNui(){
   }
   busy("糸切りを判定しています…"); await tick();
   ls.covSaved=finalizeBlocks(blocks,W,H,ppm,S.sizeMm);
+  if(S.kdUnion){                       // ノックダウンの糸は絵の外を通さない
+    const U=S.kdUnion, inPic=(a,b)=>{ const d=Math.hypot(b[0]-a[0],b[1]-a[1]), k=Math.max(2,Math.ceil(d*ppm*2));
+      for(let t=0;t<=k;t++){ const x=Math.round((a[0]+(b[0]-a[0])*t/k+S.sizeMm/2)*ppm), y=Math.round((a[1]+(b[1]-a[1])*t/k+S.sizeMm/2)*ppm);
+        if(x<0||y<0||x>=W||y>=H||!U[y*W+x]) return false; } return true; };
+    blocks.forEach((b,k)=>{ if(b.part!=="ノックダウン") return;
+      for(let i=0;i+1<b.stitches.length;i++){   // 外に出る針目・渡りは跳んで切る
+        if(inPic(b.stitches[i],b.stitches[i+1])) continue;
+        if(!b.jumps.includes(i)) b.jumps.push(i);
+        if(!b.trims.includes(i)) b.trims.push(i);
+      }
+      b.jumps.sort((x,y)=>x-y); b.trims.sort((x,y)=>x-y);
+      const nx=blocks[k+1]; if(nx&&!nx.trimBefore&&!inPic(b.stitches[b.stitches.length-1],nx.stitches[0])) nx.trimBefore=true;
+      if(k>0&&!b.trimBefore&&!inPic(blocks[k-1].stitches[blocks[k-1].stitches.length-1],b.stitches[0])) b.trimBefore=true;
+    });
+  }
   S.blocks=blocks; S.lineStats=ls; S.hi=null; S.offGroups=[];
   buildGroups(); computeStats(ls); $("#play").value=1000; drawPreview();
   $("#status").classList.remove("on");
