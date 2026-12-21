@@ -260,6 +260,10 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
         <input type="range" id="pNuiAng" min="0" max="179" step="1" value="90"><span class="val" id="vNuiAng"></span></div>
       <div class="row"><span class="lb">境目の重なり<small>塗りを隣の色の下へこの幅だけ広げて、縫い縮みで隙間が出ないようにする（絵の外には出さない）</small></span>
         <input type="range" id="pNuiOv" min="0" max="0.8" step="0.05" value="0.3"><span class="val" id="vNuiOv"></span></div>
+      <div class="row"><span class="lb">サテンの下縫い<small>毛足の布でサテンが沈んで細るのを防ぐ。細い線は中心に1本、太い線は縁の内側を1周（＋中心）</small></span>
+        <label class="sw"><input type="checkbox" id="pNuiSu" checked><i></i></label></div>
+      <div class="row"><span class="lb">サテンの引き補正<small>縫うと両端が引き縮むので、その分だけ全部のサテンを太く縫う（パーツごとの「太+」に足される）</small></span>
+        <input type="range" id="pNuiPc" min="0" max="0.8" step="0.05" value="0.3"><span class="val" id="vNuiPc"></span></div>
       <div class="row"><span class="lb">境目の食い込み（互い違い）<small>1つのパーツの中の塗りの色の境目で、約0.6mm幅ごとに交互にこの長さだけ隣の色へ食い込ませて、くし状にかみ合わせる（ロング＆ショート風）。0で切る</small></span>
         <input type="range" id="pNuiIl" min="0" max="2" step="0.1" value="1"><span class="val" id="vNuiIl"></span></div>
     </div>
@@ -660,7 +664,7 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
 
 <script>
 "use strict";
-const APP_VERSION="1.10", APP_DATE="2026-12-20";   // 更新したらここを変える
+const APP_VERSION="1.11", APP_DATE="2026-12-20";   // 更新したらここを変える
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const tick=()=>new Promise(r=>setTimeout(r,0));
 $("#ver").textContent="v"+APP_VERSION; $("#ver").title=APP_DATE;
@@ -1286,6 +1290,30 @@ function railSatinComp(cm0,bx,ppm,toMm,dm){ dm=dm||1;
     pairs.push([[pa[0]+ux*ins,pa[1]+uy*ins],[pb[0]-ux*ins,pb[1]-uy*ins]]);
   }
   return {pts:pairs.map((q,k)=>q[k%2]),geo:geo/ppm,core,flick};
+}
+/* ぬい用サテンの下縫い。毛足の布でサテンが沈んで細るのを防ぐ。
+   細い線(<0.9mm)は中心を1本走り縫い、それより太い所は縁の少し内側を1周、2mmを超える所は中心も通す。
+   縦サテン(vert)の太い所は、横向きの粗い下縫いも足す */
+function nuiSatinUnderlay(mask,color,W,H,ppm,startPt,vert){
+  const out=[]; const ti=new Int32Array(W*H).fill(-1); for(let i=0;i<W*H;i++) if(mask[i]) ti[i]=0;
+  const L=labelComponents(ti,W,H); let cur=startPt;
+  for(const c of L.list){
+    if(c.n<0.3*ppm*ppm) continue;
+    const box={x0:c.x0-1,y0:c.y0-1,x1:c.x1+1,y1:c.y1+1};
+    const cm=new Uint8Array(W*H); for(let y=c.y0;y<=c.y1;y++)for(let x=c.x0;x<=c.x1;x++) if(L.comp[y*W+x]===c.id) cm[y*W+x]=1;
+    const dist=distTransform(cm,W,H); let md=0; for(let y=c.y0;y<=c.y1;y++)for(let x=c.x0;x<=c.x1;x++){ const v=dist[y*W+x]; if(v>md)md=v; }
+    const maxW=2*md/ppm;
+    const center=()=>{ const segs=textSegs(cm,dist,W,H,ppm,{satW:0.4,satMax:5,pitch:0.3,runLen:1.5,minW:0.12,minLine:0.4,pathSm:1,minSW:0.05,extend:false});
+      for(const sg of segs){ let pts=resample(sg.pts,1.5); if(pts.length<2) continue;
+        if(cur&&Math.hypot(pts[pts.length-1][0]-cur[0],pts[pts.length-1][1]-cur[1])<Math.hypot(pts[0][0]-cur[0],pts[0][1]-cur[1])) pts=pts.reverse();
+        out.push({type:"underlay",color,region:"nu"+c.id,stitches:pts,jumps:[]}); cur=pts[pts.length-1]; } };
+    if(maxW<0.9){ center(); continue; }
+    const cr=contourRun(L.comp,c.id,W,H,box,ppm,Math.min(0.3,maxW*0.2),1.5,cur);
+    if(cr&&cr.stitches.length>2){ out.push({type:"underlay",color,region:"nu"+c.id,...cr}); cur=cr.stitches[cr.stitches.length-1]; }
+    if(vert&&maxW>2){ const f=scanFill(L.comp,c.id,W,H,box,0,1.0,3.0,cur,true); if(f.stitches.length>2){ out.push({type:"underlay",color,region:"nu"+c.id,...f}); cur=f.stitches[f.stitches.length-1]; } }
+    else if(maxW>2) center();
+  }
+  return out;
 }
 function shapeSatinBlocks(mask,color,W,H,ppm,O){
   // 穴のない細長い形はレール方式で縫い、残りだけを中心線方式に回す
@@ -3179,7 +3207,7 @@ function exportPES(){
 }
 
 /* ---------------- 設定の入出力 ---------------- */
-const CFG_IDS=["pNuiOv","pNuiIl","pSize","pImgX","pImgY","pPpm","pK","pQGap","pQMin","pTrim","pKeep","pDetour","pTrimPol","pLock","pBg","pBgFill","pCover",
+const CFG_IDS=["pNuiOv","pNuiIl","pNuiPc","pNuiSu","pSize","pImgX","pImgY","pPpm","pK","pQGap","pQMin","pTrim","pKeep","pDetour","pTrimPol","pLock","pBg","pBgFill","pCover",
   "pDens","pLen","pAng","pPca","pMinA","pMinFW","pSm","pUnder","pUL","pULC","pULIn","pULMin",
   "pEdgeMode","pEdgeCol","pEdgeHex","pClipEdge","pERect","pETh","pESatW","pESatMax","pEPitch","pERun",
   "pEThinMode","pEMinSW","pEMinW","pEMinL","pESmooth",
@@ -3639,7 +3667,7 @@ function drawPreview(){
 const NUI_KINDS={tatami:"タタミ",line:"線サテン",hair:"髪（なぞり＋サテン）",vsatin:"縦サテン",run:"走り縫い"};
 const NUI_DEF=[["白目","tatami"],["目の塗り","tatami"],["目の輪郭","line"],["瞳孔","vsatin"],["まぶた","line"],
   ["ハイライト","vsatin"],["下まつげ","line"],["口","line"],["眉毛","line"],["前髪","hair"]];
-S.nui=false; S.nuiParts=NUI_DEF.map(([name,kind],i)=>({id:i,name,kind,img:null,dm:name==="目の輪郭"?2:name==="まぶた"?1.5:1,wd:name==="まぶた"?0.4:0}));
+S.nui=false; S.nuiParts=NUI_DEF.map(([name,kind],i)=>({id:i,name,kind,img:null,dm:name==="目の輪郭"||name==="瞳孔"?2:name==="まぶた"?1.5:name==="白目"||name==="目の塗り"?1.3:1,wd:name==="まぶた"||name==="瞳孔"?0.4:0}));
 let nuiSeq=NUI_DEF.length;
 const nuiRef=()=>S.nuiParts.find(p=>p.img)?.img||null;
 const nuiKey=()=>imgKey()+"/"+S.nuiParts.map(p=>p.id+(p.img?"i"+p.img._n:"")).join(",");
@@ -3652,7 +3680,7 @@ function renderNui(){
       `</span>`+
       `<select class="kd">${Object.entries(NUI_KINDS).map(([k,t])=>`<option value="${k}"${k===p.kind?" selected":""}>${t}</option>`).join("")}</select>`+
       `<button class="mv" ${i?"":"disabled"}>↑</button><button class="mv" ${i<S.nuiParts.length-1?"":"disabled"}>↓</button>`+
-      `<span class="opt"><select class="dm" title="サテンの密度">${[1,1.5,2,3].map(v=>`<option value="${v}"${v===(p.dm||1)?" selected":""}>密×${v}</option>`).join("")}</select>`+
+      `<span class="opt"><select class="dm" title="サテンの密度">${[1,1.3,1.5,2,3].map(v=>`<option value="${v}"${v===(p.dm||1)?" selected":""}>密×${v}</option>`).join("")}</select>`+
       `<select class="wd" title="線サテンの太さを足す">${[0,0.2,0.4,0.6,0.8].map(v=>`<option value="${v}"${v===(p.wd||0)?" selected":""}>太+${v}mm</option>`).join("")}</select></span>`;
     d.querySelector("input").addEventListener("change",async e=>{
       const f=e.target.files[0]; if(!f) return;
@@ -3663,7 +3691,7 @@ function renderNui(){
       renderNui(); updateModeHint(); schedule(0,true);
     });
     const ks=d.querySelector("select.kd"), ds=d.querySelector("select.dm"), ws=d.querySelector("select.wd"), op=d.querySelector(".opt");
-    const vis=()=>{ op.hidden=p.kind==="tatami"||p.kind==="run"; ws.hidden=p.kind==="vsatin"; };
+    const vis=()=>{ op.hidden=p.kind==="run"; ws.hidden=p.kind==="tatami"; };
     ks.addEventListener("change",e=>{ p.kind=e.target.value; vis(); schedule(0,true); });
     vis();
     ds.addEventListener("change",e=>{ p.dm=+e.target.value; schedule(0,true); });
@@ -3693,7 +3721,7 @@ function setMode(m){
 }
 $$("#modeSeg button").forEach(b=>b.addEventListener("click",()=>{ if((b.dataset.mode==="nui")!==S.nui) setMode(b.dataset.mode); }));
 $("#pHoop").addEventListener("change",e=>{ HOOP=+e.target.value; drawPreview(); schedule(0,true); });
-bindRange("#pLsMax","lsMax",v=>v+"mm"); bindRange("#pNuiOv","nuiOv",v=>v.toFixed(2)+"mm"); bindRange("#pNuiIl","nuiIl",v=>v.toFixed(1)+"mm"); bindRange("#pNuiAng","nuiAng",v=>v+"°");
+bindRange("#pLsMax","lsMax",v=>v+"mm"); bindRange("#pNuiOv","nuiOv",v=>v.toFixed(2)+"mm"); bindRange("#pNuiPc","nuiPc",v=>v.toFixed(2)+"mm"); chk("#pNuiSu","nuiSu"); bindRange("#pNuiIl","nuiIl",v=>v.toFixed(1)+"mm"); bindRange("#pNuiAng","nuiAng",v=>v+"°");
 bindRange("#pKdSp","kdSp",v=>v.toFixed(1)+"mm"); bindRange("#pKdMg","kdMg",v=>v.toFixed(1)+"mm");
 chk("#pKd","kd"); P.kdCol=$("#pKdCol").value; $("#pKdCol").addEventListener("input",e=>P.kdCol=e.target.value);
 
@@ -3815,13 +3843,17 @@ async function generateNui(){
       if(cnt<0.15*ppm*ppm) return;
       const tag=b=>Object.assign(b,{colorIdx:cid,part:p.name});
       // 線サテンを太らせる（縁を左右に半分ずつ広げる）
-      if((p.kind==="line"||p.kind==="hair")&&p.wd>0){ const R=p.wd/2*ppm, d2=edt2(m,W,H); for(let i=0;i<n;i++) if(!m[i]&&d2[i]<=R*R) m[i]=1; }
+      // 線サテンを太らせる（縁を左右に半分ずつ広げる）＋毛足で縮む分の引き補正
+      const isSat=p.kind==="line"||p.kind==="hair"||p.kind==="vsatin";
+      const grow=isSat?(p.wd||0)+(P.nuiPc||0):0;
+      if(grow>0){ const R=grow/2*ppm, d2=edt2(m,W,H); for(let i=0;i<n;i++) if(!m[i]&&d2[i]<=R*R) m[i]=1; }
+      const under=()=>{ if(isSat&&P.nuiSu) for(const b of nuiSatinUnderlay(m,col,W,H,ppm,tail(),p.kind==="vsatin")) blocks.push(tag(b)); };
       if(p.kind==="tatami"){
         // 境目の重なり：隣の色・パーツの下へ少し広げる（全パーツの範囲の外には出さない）
         const ov=(P.nuiOv||0)*ppm, il=(pc.col.length===2?(P.nuiIl||0):0)*ppm, par=ci%2;
         if(ov>0.5||il>0.5){
-          const d2=edt2(m,W,H), a=P.nuiAng*Math.PI/180, ca=Math.cos(a), sa=Math.sin(a), sp=P.dens*ppm;
-          const grp=Math.max(1,Math.round(0.6/P.dens));   // 歯の幅は約0.6mm（数列ずつ）
+          const d2=edt2(m,W,H), a=P.nuiAng*Math.PI/180, ca=Math.cos(a), sa=Math.sin(a), sp=P.dens/(p.dm||1)*ppm;
+          const grp=Math.max(1,Math.round(0.6/(P.dens/(p.dm||1))));   // 歯の幅は約0.6mm（数列ずつ）
           const mine=i=>{ const x=i%W, y=(i/W)|0, row=Math.round((-x*sa+y*ca)/sp), g=Math.floor(row/grp); return ((g%2)+2)%2===par; };
           let dO=null;
           if(il>0.5){ const o=new Uint8Array(n); for(let i=0;i<n;i++) o[i]=(pc.idx[i]>=0&&pc.idx[i]!==ci)?1:0; dO=edt2(o,W,H); }
@@ -3840,7 +3872,7 @@ async function generateNui(){
         for(const c of L.list){
           if(c.n<0.2*ppm*ppm) continue;
           const box={x0:c.x0-1,y0:c.y0-1,x1:c.x1+1,y1:c.y1+1};
-          const f=scanFill(L.comp,c.id,W,H,box,P.nuiAng,P.dens,P.maxLen,tail(),true);
+          const f=scanFill(L.comp,c.id,W,H,box,P.nuiAng,P.dens/(p.dm||1),P.maxLen,tail(),true);
           if(P.underlay && c.n>=P.ulMin*ppm*ppm && f.stitches.length>2){
             const u=scanFill(L.comp,c.id,W,H,box,P.nuiAng+90,1.2,3.0,f.stitches[0],true);
             if(u.stitches.length>2){ const o=orientUnderlay(u,f.stitches[0]);
@@ -3849,6 +3881,7 @@ async function generateNui(){
           if(f.stitches.length>2) blocks.push(tag({type:"fill",color:col,region:"n"+pi+"_"+c.id,...f}));
         }
       } else if(p.kind==="vsatin"){
+        under();
         for(const pts of vSatin(m,W,H,ppm,P.pitch/(p.dm||1),P.lsMax)){
           blocks.push(tag({type:"line",color:col,region:"n"+pi+"v",stitches:pts,jumps:[]})); ls.satin++;
         }
@@ -3862,6 +3895,9 @@ async function generateNui(){
           const st={paths:0,satin:0,run:0};
           const runs=buildLineBlocks(cm,col,W,H,ppm,st,"text",Object.assign({},LPn,{satW:99,runLen:Math.min(2,P.runLen)}));
           const sats=shapeSatinBlocks(cm,col,W,H,ppm,Object.assign({},LPn,{satW:0,dm:p.dm||1}));
+          if(P.nuiSu){ let md=0; const dd=distTransform(cm,W,H); for(const v of dd) if(v>md)md=v;
+            if(2*md/ppm>=0.9){ const box={x0:c.x0-1,y0:c.y0-1,x1:c.x1+1,y1:c.y1+1}; const cr=contourRun(L.comp,c.id,W,H,box,ppm,Math.min(0.3,md/ppm*0.4),1.5,tail());
+              if(cr&&cr.stitches.length>2) blocks.push(tag({type:"underlay",color:col,region:"nh"+c.id,...cr})); } }
           for(const b of runs){ b.type="underlay"; blocks.push(tag(b)); }
           const end=tail();
           for(const b of sats){
@@ -3874,6 +3910,7 @@ async function generateNui(){
       } else {
         const O=Object.assign({},LPn,{dm:p.dm||1}, p.kind==="run"?{satW:99}:{});
         const st={paths:0,satin:0,run:0};
+        if(p.kind!=="run") under();
         const bl=p.kind==="run"?buildLineBlocks(m,col,W,H,ppm,st,"text",O):shapeSatinBlocks(m,col,W,H,ppm,O);
         if(p.kind!=="run") st.satin+=bl.length;
         for(const b of bl) blocks.push(tag(b));
