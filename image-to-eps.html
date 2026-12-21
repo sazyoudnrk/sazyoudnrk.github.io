@@ -58,7 +58,12 @@ canvas#pv{width:100%;height:100%;display:block}
   padding:4px 0 calc(16px + env(safe-area-inset-bottom,0px))}
 @media(max-width:359px){#tabs{padding:0}#tabs button{font-size:11.5px}}
 .tabp[hidden]{display:none}
-.tabp h3{font-size:14px;margin:12px 14px 4px}
+.tabp h3{font-size:14px;margin:12px 14px 4px;scroll-margin-top:46px}
+.tabp h3[id^="sec-"]{margin-top:18px;padding-top:10px;border-top:1px solid var(--line)}
+.tabp h3#sec-base{border-top:0;margin-top:6px;padding-top:0}
+.subnav{position:sticky;top:-4px;z-index:2;display:flex;gap:6px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+.subnav button{flex:1;font-family:inherit;font-size:13px;padding:6px 0;border-radius:16px;border:1px solid var(--line);background:#fff;color:var(--ink-2);cursor:pointer}
+.subnav button.on{background:var(--indigo);border-color:var(--indigo);color:#fff}
 @media(min-width:820px){
   #app{grid-template:auto auto minmax(0,1fr)/minmax(0,1.1fr) minmax(0,1fr)}
   header{grid-column:1/3}
@@ -216,10 +221,7 @@ canvas#pv{width:100%;height:100%;display:block}
 
 <nav id="tabs" role="tablist">
   <button role="tab" data-t="img">画像・減色</button>
-  <button role="tab" data-t="base">基本</button>
-  <button role="tab" data-t="fill">塗り</button>
-  <button role="tab" data-t="line">線</button>
-  <button role="tab" data-t="edge">枠線</button>
+  <button role="tab" data-t="base">基本設定</button>
   <button role="tab" data-t="text">文字</button>
   <button role="tab" data-t="order">順番</button>
   <button role="tab" data-t="view">表示</button>
@@ -274,6 +276,10 @@ canvas#pv{width:100%;height:100%;display:block}
     </div>
   </section>
   <section class="tabp" data-t="base" role="tabpanel" hidden>
+    <div class="subnav">
+      <button data-go="sec-base" class="on">全体</button><button data-go="sec-fill">塗り</button><button data-go="sec-line">線</button><button data-go="sec-edge">枠線</button>
+    </div>
+    <h3 id="sec-base">全体</h3>
     <div class="presets" id="presets">
       <button data-p="fine">繊細な線</button>
       <button data-p="std">標準</button>
@@ -312,8 +318,7 @@ canvas#pv{width:100%;height:100%;display:block}
           <option value="none">全部縫う</option>
         </select></div>
     </div>
-  </section>
-  <section class="tabp" data-t="fill" role="tabpanel" hidden>
+    <h3 id="sec-fill">塗り</h3>
     <div class="body">
       <div class="row"><span class="lb">行間<small>密度。細かいほど濃く、重くなる</small></span>
         <input type="range" id="pDens" min="0.10" max="0.80" step="0.02" value="0.18"><span class="val" id="vDens"></span></div>
@@ -344,8 +349,7 @@ canvas#pv{width:100%;height:100%;display:block}
       <div class="row"><span class="lb">輪郭の内側寄せ<small>縁からどれだけ内側をなぞるか</small></span>
         <input type="range" id="pULIn" min="0.2" max="2" step="0.1" value="0.6"><span class="val" id="vULIn"></span></div>
     </div>
-  </section>
-  <section class="tabp" data-t="line" role="tabpanel" hidden>
+    <h3 id="sec-line">線</h3>
     <div class="body">
       <div class="row"><span class="lb">線を縫う<small>切ると塗りだけで表現する</small></span>
         <label class="sw"><input type="checkbox" id="pUseLine" checked><i></i></label></div>
@@ -375,8 +379,7 @@ canvas#pv{width:100%;height:100%;display:block}
       <div class="row"><span class="lb">なめらかさ<small>中心線の平滑化</small></span>
         <input type="range" id="pSmooth" min="0" max="6" step="1" value="2"><span class="val" id="vSmooth"></span></div>
     </div>
-  </section>
-  <section class="tabp" data-t="edge" role="tabpanel" hidden>
+    <h3 id="sec-edge">枠線</h3>
     <div class="body">
       <div class="row"><span class="lb">縫い方<small>塗り＝形をそのまま埋める（確実）。サテン＝中心線をたどる</small></span>
         <select id="pEdgeMode">
@@ -584,12 +587,12 @@ canvas#pv{width:100%;height:100%;display:block}
 
       <h4>つまずいたら</h4>
       <ul>
-        <li><b>細い線が消える</b> — 「線」タブの「細すぎる線」を〈太らせて必ず縫う〉に、「最小の線長」を下げる</li>
+        <li><b>細い線が消える</b> — 「基本設定」タブの「線」の「細すぎる線」を〈太らせて必ず縫う〉に、「最小の線長」を下げる</li>
         <li><b>余計な線が出る</b> — 「最小の線幅」を上げる。枠線は〈塗り〉で縫うと確実</li>
-        <li><b>糸切りが多すぎる</b> — 「基本」タブの「糸切りの方針」を〈色を変えるときだけ〉に</li>
-        <li><b>枠の下から色がはみ出す</b> — 「枠線」タブの「枠線の外は縫わない」をオン</li>
-        <li><b>絵にない細い帯が出る</b> — 画像の端にできる半透明のフチが領域として拾われています。「塗り」タブの「最小の塗り幅」を上げてください</li>
-        <li><b>縁がガタつく</b> — 「塗り」タブの「下打ちに輪郭を入れる」をオン。縁を先に走り縫いでなぞって形を固定します</li>
+        <li><b>糸切りが多すぎる</b> — 「基本設定」タブの「糸切りの方針」を〈色を変えるときだけ〉に</li>
+        <li><b>枠の下から色がはみ出す</b> — 「基本設定」タブの「枠線」の「枠線の外は縫わない」をオン</li>
+        <li><b>絵にない細い帯が出る</b> — 画像の端にできる半透明のフチが領域として拾われています。「基本設定」タブの「塗り」の「最小の塗り幅」を上げてください</li>
+        <li><b>縁がガタつく</b> — 「基本設定」タブの「塗り」の「下打ちに輪郭を入れる」をオン。縁を先に走り縫いでなぞって形を固定します</li>
         <li><b>生成が重い</b> — 解像度を8px/mmに下げる。行間はそのままでよい</li>
         <li><b>ステッチが多すぎる</b> — 行間を0.25mm前後に、下打ちをオフ</li>
       </ul>
@@ -603,7 +606,7 @@ canvas#pv{width:100%;height:100%;display:block}
 
 <script>
 "use strict";
-const APP_VERSION="1.7", APP_DATE="2026-12-20";   // 更新したらここを変える
+const APP_VERSION="1.7.1", APP_DATE="2026-12-20";   // 更新したらここを変える
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const tick=()=>new Promise(r=>setTimeout(r,0));
 $("#ver").textContent="v"+APP_VERSION; $("#ver").title=APP_DATE;
@@ -3637,6 +3640,17 @@ $("#cfgIn").addEventListener("change",e=>{const f=e.target.files[0]; if(f)import
 $("#ordSame").addEventListener("click",groupSameColors);
 $("#ordMerge").addEventListener("click",mergeSelected);
 new ResizeObserver(()=>drawPreview()).observe($(".canvaswrap"));
+$$(".subnav button").forEach(b=>b.addEventListener("click",()=>{
+  const h=document.getElementById(b.dataset.go), p=$("#panel");
+  p.scrollTo({top:h.offsetTop-p.offsetTop-44,behavior:"smooth"});
+}));
+$("#panel").addEventListener("scroll",()=>{            // 今見ている見出しを光らせる
+  if(tabNow!=="base") return;
+  const p=$("#panel"); let cur="sec-base";
+  for(const id of["sec-base","sec-fill","sec-line","sec-edge"]){ const h=document.getElementById(id); if(h.offsetTop-p.offsetTop-60<=p.scrollTop) cur=id; }
+  if(p.scrollTop+p.clientHeight>=p.scrollHeight-4) cur="sec-edge";
+  $$(".subnav button").forEach(b=>b.classList.toggle("on",b.dataset.go===cur));
+},{passive:true});
 showTab("img");
 applyPreset("std");
 renderOrder();
