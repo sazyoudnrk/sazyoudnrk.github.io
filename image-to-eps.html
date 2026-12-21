@@ -152,6 +152,14 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
 .ordrow .mv{order:2;flex:1 1 0;height:34px}
 #expName{width:100%;margin-top:4px;font-family:inherit;font-size:16px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
 #expFile{word-break:break-all;color:var(--ink)}
+.nuirow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.nuirow .th{width:44px;height:44px;flex:0 0 44px;border-radius:7px;border:1px dashed var(--line);background:#fff center/contain no-repeat;position:relative;overflow:hidden}
+.nuirow .th.on{border-style:solid}
+.nuirow .th input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.nuirow .nm{flex:1 1 auto;min-width:0;font-size:14px}
+.nuirow .nm small{display:block;color:var(--ink-2);font-size:11.5px}
+.nuirow select{font-family:inherit;font-size:16px;max-width:120px;padding:3px}
+.nuirow .mv{width:30px;height:34px;flex:0 0 30px}
 .threadbox{border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:var(--panel);margin:-2px 0 4px}
 .threadgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin-top:6px}
 .threadgrid button{aspect-ratio:1;border-radius:5px;border:1px solid rgba(0,0,0,.15);padding:0;cursor:pointer;position:relative}
@@ -231,6 +239,37 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
 <main id="panel">
   <section class="tabp" data-t="img" role="tabpanel" hidden>
     <div class="body">
+      <div class="row"><span class="lb">モード<small>ぬい＝パーツごとの画像から、ぬいぐるみの顔を縫う</small></span>
+        <div class="seg" id="modeSeg"><button data-mode="std" aria-pressed="true">通常</button><button data-mode="nui">ぬい</button></div></div>
+    </div>
+    <div id="nuiBox" hidden>
+    <h3>パーツ</h3>
+    <div class="body">
+      <p class="hint">パーツごとに、同じキャンバスサイズの透過PNGを入れる。上から順に縫う（↑↓で入れ替え）。</p>
+      <div id="nuiList"></div>
+      <div class="ordact"><button id="nuiAdd">＋ パーツを足す</button></div>
+      <div class="row"><span class="lb">枠の大きさ</span>
+        <select id="pHoop"><option value="80">8cm</option><option value="100">10cm</option></select></div>
+      <div class="row"><span class="lb">ロング＆ショートにする長さ<small>縦サテンの針目がこれより長いと、段に分けて互い違いに縫う</small></span>
+        <input type="range" id="pLsMax" min="3" max="12" step="0.5" value="7"><span class="val" id="vLsMax"></span></div>
+      <div class="row"><span class="lb">塗りの角度<small>白目・目の塗りなどのタタミ</small></span>
+        <input type="range" id="pNuiAng" min="0" max="179" step="1" value="90"><span class="val" id="vNuiAng"></span></div>
+    </div>
+    <h3>毛足対策（ノックダウン）</h3>
+    <div class="body">
+      <div class="row"><span class="lb">ノックダウンを縫う<small>最初に、目などの範囲より少し外まで粗い格子で毛を寝かせる</small></span>
+        <label class="sw"><input type="checkbox" id="pKd" checked><i></i></label></div>
+      <div class="row"><span class="lb">糸の色<small>布と同じ色に</small></span>
+        <input type="color" id="pKdCol" value="#f2eee6"></div>
+      <div class="row"><span class="lb">格子の間隔</span>
+        <input type="range" id="pKdSp" min="1" max="4" step="0.1" value="2"><span class="val" id="vKdSp"></span></div>
+      <div class="row"><span class="lb">はみ出す幅</span>
+        <input type="range" id="pKdMg" min="0" max="3" step="0.1" value="1"><span class="val" id="vKdMg"></span></div>
+      <p class="hint">毛足のある布では、上に水溶性シート（トッピング）を重ねて縫うと沈みにくい。</p>
+    </div>
+    </div>
+    <div id="stdBox">
+    <div class="body">
   <div class="drops">
     <label class="drop" id="dropFill">
       <span class="t">塗り画像</span>
@@ -254,7 +293,7 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
   <p class="hint" id="modeHint">塗り画像だけでも動く。</p>
     </div>
     <h3>減色</h3>
-    <div class="body">
+    <div class="body" id="qBody">
       <div class="row" style="display:block"><span class="lb">減色のしかた</span>
         <div class="seg wide" id="qSeg">
           <button data-q="keep">色を残す</button>
@@ -273,6 +312,7 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
       <p class="hint" id="palHint">画像を選ぶと、減色した色がここに並ぶ。</p>
       </div>
       <div class="ordact"><button id="btnQ">減色し直す</button><button id="pickBtn">絵から色を拾って固定</button></div>
+    </div>
     </div>
   </section>
   <section class="tabp" data-t="base" role="tabpanel" hidden>
@@ -539,7 +579,8 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
       <h4>2. 色を決めて調整する</h4>
       <p>画像を選ぶと自動で減色してステッチを作ります。<b>塗り／線／縫わない</b> は「順番」タブで色ごとに切り替えます。絵の外側の色は自動で「背景」になり、外側だけ縫いません。違う色を背景にしたいときは、「順番」タブの⚙で「背景にする」をオンに。</p>
       <p>プレビューの下の<b>戻す／やり直す</b>で、設定・色の指定・縫う順・画像の差し替えを行き来できます（最大60手。ページを閉じると消えます）。</p>
-      <p>プレビューは枠（100×100mm）全体を表示します。文字や絵は<b>ドラッグで移動、2本指で拡大縮小</b>できます（文字に触れると文字、それ以外は絵が動く）。</p>
+      <p><b>ぬいモード</b>（「画像・減色」タブで切り替え）：白目・目の塗り・目の輪郭・瞳孔・まぶた・ハイライト…と、パーツごとに同じキャンバスサイズの透過PNGを入れます。パーツごとに縫い方（タタミ／線サテン／縦サテン／走り縫い）を選べ、上から順に縫います。縦サテンは上の縁から下の縁まで1本で縫い、設定より長い所はロング＆ショートで段に分けます。毛足のある布用に、最初にノックダウン（粗い格子）を縫います。</p>
+      <p>プレビューは枠全体を表示します。文字や絵は<b>ドラッグで移動、2本指で拡大縮小</b>できます（文字に触れると文字、それ以外は絵が動く）。</p>
       <p>プレビューは上に固定されています。下のタブで設定を変えると、少し待って自動で作り直します。重いときは右上の<b>自動</b>を切り、変え終わってから<b>生成</b>を押してください。</p>
 
       <p>残したい色が消えるときは、「画像・減色」タブで<b>絵から色を拾って固定</b>します。パレットの色はタップで固定でき、固定した色は<b>残りを減色し直す</b>を押しても変わりません。</p>
@@ -611,7 +652,7 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
 
 <script>
 "use strict";
-const APP_VERSION="1.8", APP_DATE="2026-12-20";   // 更新したらここを変える
+const APP_VERSION="1.9", APP_DATE="2026-12-20";   // 更新したらここを変える
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const tick=()=>new Promise(r=>setTimeout(r,0));
 $("#ver").textContent="v"+APP_VERSION; $("#ver").title=APP_DATE;
@@ -806,8 +847,8 @@ function rgb2lab(r,g,b){
   return [116*Y-16, 500*(X-Y), 200*(Y-Z)];
 }
 
-const HOOP=100;                             // PP1の枠（mm）。プレビューと計算はこの範囲
-const imgKey=()=>P.sizeMm+"/"+P.imgX+"/"+P.imgY;
+let HOOP=100;                               // 枠（mm）。プレビューと計算はこの範囲。ぬいモードは初期80
+const imgKey=()=>HOOP+"/"+P.sizeMm+"/"+P.imgX+"/"+P.imgY;
 /* ---------------- rasterize ---------------- */
 function rasterize(){
   const ppm=P.ppm, sz=Math.round(HOOP*ppm), box=P.sizeMm*ppm;
@@ -2965,8 +3006,8 @@ function buildGroups(){
   S.groups=[]; let cur=null;
   S.blocks.forEach((b,i)=>{
     const k=b.color.join(",");
-    if(!cur||cur.key!==k){
-      cur={key:k,color:b.color,idx:[],n:0,kinds:new Set(),trims:0,
+    if(!cur||cur.key!==k||cur.part!==b.part){
+      cur={key:k,part:b.part,color:b.color,idx:[],n:0,kinds:new Set(),trims:0,
            sel:S.selByColor.has(k), pol:S.trimByColor.get(k)||P.trimPolicy};
       S.groups.push(cur);
     }
@@ -2974,7 +3015,7 @@ function buildGroups(){
     cur.trims += b.trims ? b.trims.length : 0;
     if(b.region) (cur.regs||(cur.regs=new Set())).add(b.region);
     if(cur.idx.length>1 && b.trimBefore) cur.trims++;
-    cur.kinds.add(b.colorIdx===-1?"線":b.colorIdx===-2?"枠線":b.colorIdx===-3?"文字":"塗り");
+    cur.kinds.add(b.part?b.part:b.colorIdx===-1?"線":b.colorIdx===-2?"枠線":b.colorIdx===-3?"文字":"塗り");
     cur.cid=b.colorIdx; (cur.cids||(cur.cids=new Set())).add(b.colorIdx);
   });
   S.blocks.forEach(b=>b.group=-1);
@@ -3266,10 +3307,11 @@ function drawPreview(){
   const D=S.drag, moved=q=>D? [q[0]*D.s+D.tx, q[1]*D.s+D.ty] : q;
   const forB=b=>{ T = D && dragTarget(b)===D.t ? p=>T0(moved(p)) : T0; };
 
-  if($("#showSrc").checked && S.imgFill){
+  if($("#showSrc").checked && (S.nui?nuiRef():S.imgFill)){
     g.globalAlpha=0.28;
     const R=imgRect(D&&D.t==="img"?D:null);
-    g.drawImage(S.imgFill,(R[0]+sz/2)*sc,(R[1]+sz/2)*sc,R[2]*sc,R[3]*sc);
+    if(S.nui) S.nuiParts.forEach(p=>{ if(p.img) g.drawImage(p.img,(R[0]+sz/2)*sc,(R[1]+sz/2)*sc,R[2]*sc,R[3]*sc); });
+    else g.drawImage(S.imgFill,(R[0]+sz/2)*sc,(R[1]+sz/2)*sc,R[2]*sc,R[3]*sc);
     g.globalAlpha=1;
   }
   if(S.picking){ drawPick(g,cssW,cssH); return; }
@@ -3372,13 +3414,212 @@ function drawPreview(){
   frame();
 }
 
+/* ---------------- ぬいモード ----------------
+   パーツ（白目・目の塗り…）ごとの透過画像を、パーツごとの縫い方で上から順に縫う */
+const NUI_KINDS={tatami:"タタミ",line:"線サテン",vsatin:"縦サテン",run:"走り縫い"};
+const NUI_DEF=[["白目","tatami"],["目の塗り","tatami"],["目の輪郭","line"],["瞳孔","vsatin"],["まぶた","line"],
+  ["ハイライト","vsatin"],["下まつげ","line"],["口","line"]];
+S.nui=false; S.nuiParts=NUI_DEF.map(([name,kind],i)=>({id:i,name,kind,img:null}));
+let nuiSeq=NUI_DEF.length;
+const nuiRef=()=>S.nuiParts.find(p=>p.img)?.img||null;
+const nuiKey=()=>imgKey()+"/"+S.nuiParts.map(p=>p.id+(p.img?"i"+p.img._n:"")).join(",");
+function renderNui(){
+  const el=$("#nuiList"); el.innerHTML="";
+  S.nuiParts.forEach((p,i)=>{
+    const d=document.createElement("div"); d.className="nuirow";
+    d.innerHTML=`<label class="th${p.img?" on":""}" style="${p.img?`background-image:url(${p.img.src})`:""}"><input type="file" accept="image/*"></label>`+
+      `<span class="nm">${p.name}<small>${p.img?p.img.width+"×"+p.img.height:"画像なし"}</small></span>`+
+      `<select>${Object.entries(NUI_KINDS).map(([k,t])=>`<option value="${k}"${k===p.kind?" selected":""}>${t}</option>`).join("")}</select>`+
+      `<button class="mv" ${i?"":"disabled"}>↑</button><button class="mv" ${i<S.nuiParts.length-1?"":"disabled"}>↓</button>`;
+    d.querySelector("input").addEventListener("change",async e=>{
+      const f=e.target.files[0]; if(!f) return;
+      const im=await new Promise((ok,ng)=>{const x=new Image(); x.onload=()=>ok(x); x.onerror=ng; x.src=URL.createObjectURL(f);});
+      im._n=++nuiSeq; p.img=im;
+      const ref=S.nuiParts.find(q=>q.img&&q!==p);
+      if(ref&&(ref.img.width!==im.width||ref.img.height!==im.height)) say("キャンバスサイズが他のパーツと違います。位置がずれます");
+      renderNui(); updateModeHint(); schedule(0,true);
+    });
+    d.querySelector("select").addEventListener("change",e=>{ p.kind=e.target.value; schedule(0,true); });
+    const [up,dn]=d.querySelectorAll(".mv");
+    up.addEventListener("click",()=>{ S.nuiParts.splice(i-1,0,S.nuiParts.splice(i,1)[0]); renderNui(); schedule(0,true); });
+    dn.addEventListener("click",()=>{ S.nuiParts.splice(i+1,0,S.nuiParts.splice(i,1)[0]); renderNui(); schedule(0,true); });
+    el.appendChild(d);
+  });
+}
+$("#nuiAdd").addEventListener("click",()=>{
+  const name=prompt("パーツの名前","パーツ"+(S.nuiParts.length+1)); if(!name) return;
+  S.nuiParts.push({id:nuiSeq++,name:name.slice(0,12),kind:"tatami",img:null}); renderNui();
+});
+function setMode(m){
+  S.nui = m==="nui";
+  $$("#modeSeg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===m));
+  $("#nuiBox").hidden=!S.nui; $("#stdBox").hidden=S.nui;
+  $('#tabs [data-t="text"]').hidden=S.nui;
+  $('#tabs [data-t="img"]').textContent=S.nui?"パーツ":"画像・減色";
+  const h=$("#pHoop"); h.value=S.nui?"80":"100"; HOOP=+h.value;
+  if(P.sizeMm>HOOP-10){ const e=$("#pSize"); e.value=HOOP-10; e.dispatchEvent(new Event("input")); }
+  if(S.nui) renderNui();
+  S.blocks=[]; S.groups=[]; S.offGroups=[]; S.offKeys.clear(); S.userOrder=null; S.idx=null; S.base=null;
+  HIST.list=[]; HIST.pos=-1; histButtons();
+  drawPreview(); schedule(0,true);
+}
+$$("#modeSeg button").forEach(b=>b.addEventListener("click",()=>{ if((b.dataset.mode==="nui")!==S.nui) setMode(b.dataset.mode); }));
+$("#pHoop").addEventListener("change",e=>{ HOOP=+e.target.value; drawPreview(); schedule(0,true); });
+bindRange("#pLsMax","lsMax",v=>v+"mm"); bindRange("#pNuiAng","nuiAng",v=>v+"°");
+bindRange("#pKdSp","kdSp",v=>v.toFixed(1)+"mm"); bindRange("#pKdMg","kdMg",v=>v.toFixed(1)+"mm");
+chk("#pKd","kd"); P.kdCol=$("#pKdCol").value; $("#pKdCol").addEventListener("input",e=>P.kdCol=e.target.value);
+
+/* パーツ画像を枠のキャンバスへ置く（通常モードの絵と同じ位置・大きさの決め方） */
+function rasterNui(){
+  const ppm=P.ppm, sz=Math.round(HOOP*ppm), box=P.sizeMm*ppm;
+  S.ppm=ppm; S.sizeMm=HOOP; S.W=S.H=sz; S.imgKey=imgKey(); S.nuiKey=nuiKey();
+  for(const p of S.nuiParts){
+    if(!p.img){ p.data=null; continue; }
+    const c=document.createElement("canvas"); c.width=c.height=sz;
+    const g=c.getContext("2d",{willReadFrequently:true}); g.imageSmoothingQuality="high";
+    const s=Math.min(box/p.img.width, box/p.img.height), w=p.img.width*s, h=p.img.height*s;
+    g.drawImage(p.img,(sz-w)/2+P.imgX*ppm,(sz-h)/2+P.imgY*ppm,w,h);
+    p.data=g.getImageData(0,0,sz,sz);
+  }
+  S.idx=new Int32Array(1); S.pal=[]; S.srcCanvas=null;
+}
+/* 1つのパーツの中の色を分ける（ベタ塗り前提。にじみは近い色へ） */
+function partColors(d,n,ppm){
+  const bins=new Map(); let any=0;
+  for(let i=0;i<n;i++){ if(d[i*4+3]<128)continue; any++;
+    const k=(d[i*4]>>4)<<8|(d[i*4+1]>>4)<<4|(d[i*4+2]>>4); bins.set(k,(bins.get(k)||0)+1); }
+  if(!any) return null;
+  const B=[...bins].sort((a,b)=>b[1]-a[1]).map(([k,c])=>({lab:rgb2lab(((k>>8)&15)*16+8,((k>>4)&15)*16+8,(k&15)*16+8),c}));
+  const C=[]; const dd=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+  for(const b of B){ if(b.c<0.4*ppm*ppm&&C.length)break; if(C.every(c=>dd(c,b.lab)>14)) C.push(b.lab); if(C.length>=6)break; }
+  const idx=new Int32Array(n).fill(-1), sum=C.map(()=>[0,0,0,0]);
+  for(let i=0;i<n;i++){ if(d[i*4+3]<128)continue;
+    const L=rgb2lab(d[i*4],d[i*4+1],d[i*4+2]); let b=0,m=1e9; C.forEach((c,j)=>{const t=dd(c,L); if(t<m){m=t;b=j;}});
+    idx[i]=b; if(m<10){sum[b][0]+=d[i*4];sum[b][1]+=d[i*4+1];sum[b][2]+=d[i*4+2];sum[b][3]++;} }
+  {
+    const cnt=C.map(()=>0); for(let i=0;i<n;i++) if(idx[i]>=0) cnt[idx[i]]++;
+    const tot=cnt.reduce((a,b)=>a+b,0), keep=C.map((_,j)=>cnt[j]>=Math.max(1.5*ppm*ppm,tot*0.04));
+    if(!keep.some(Boolean)) keep[cnt.indexOf(Math.max(...cnt))]=true;
+    const to=C.map((c,j)=>{ if(keep[j]) return j; let b=-1,m=1e9; C.forEach((q,k)=>{ if(keep[k]){const t=dd(c,q); if(t<m){m=t;b=k;}} }); return b; });
+    for(let i=0;i<n;i++) if(idx[i]>=0) idx[i]=to[idx[i]];
+  }
+  const col=C.map((c,j)=>sum[j][3]?[0,1,2].map(q=>Math.round(sum[j][q]/sum[j][3])):[128,128,128]);
+  return {idx,col};
+}
+/* 縦サテン。針目は上の縁から下の縁まで。長いところはロング＆ショートで段に分ける */
+function vSatin(mask,W,H,ppm,pitch,lsMax){
+  const tracks=[]; let active=[];
+  const step=Math.max(1,pitch*ppm);
+  for(let fx=0;fx<W;fx+=step){
+    const x=Math.round(fx), runs=[];
+    for(let y=0;y<H;y++){ if(!mask[y*W+x])continue; const a=y; while(y<H&&mask[y*W+x])y++; runs.push([a,y]); }
+    const next=[];
+    for(const r of runs){
+      const t=active.find(t=>!t.used&&r[0]<=t.last[1]&&r[1]>=t.last[0]);
+      if(t){ t.used=true; t.cols.push([fx,r[0],r[1]]); t.last=r; next.push(t); }
+      else { const nt={cols:[[fx,r[0],r[1]]],last:r,used:true}; tracks.push(nt); next.push(nt); }
+    }
+    next.forEach(t=>t.used=false); active=next;
+  }
+  const mm=v=>v/ppm-HOOP/2, out=[];
+  for(const t of tracks){
+    if(t.cols.length<2) continue;
+    const Lmax=Math.max(...t.cols.map(c=>c[2]-c[1]))/ppm, k=Math.max(1,Math.ceil(Lmax/lsMax));
+    const cuts=t.cols.map(([x,a,b],i)=>{
+      const L=b-a, cs=[a];
+      for(let j=1;j<k;j++){ const st=(i%2?0.22:-0.22)*L/k; cs.push(Math.max(cs[cs.length-1]+0.6*ppm,a+L*j/k+st)); }
+      cs.push(b); return cs.map(v=>Math.min(v,b));
+    });
+    const pts=[];
+    for(let j=0;j<k;j++){
+      const ord=t.cols.map((_,i)=>i); if(j%2) ord.reverse();
+      ord.forEach((i,q)=>{
+        const x=mm(t.cols[i][0]+0.5), c=cuts[i];
+        const top=mm(c[j]+0.2), bot=mm(c[j+1]-0.2);
+        if(bot-top<0.15) return;
+        if(q%2===0){ pts.push([x,top]); pts.push([x,bot]); } else { pts.push([x,bot]); pts.push([x,top]); }
+      });
+    }
+    if(pts.length>2) out.push(pts);
+  }
+  return out;
+}
+async function generateNui(){
+  const W=S.W,H=S.H,ppm=S.ppm,n=W*H, blocks=[], ls={paths:0,satin:0,run:0,thick:0,inside:0,edge:0};
+  routeBudget=400;
+  const tail=()=>blocks.length?blocks[blocks.length-1].stitches[blocks[blocks.length-1].stitches.length-1]:null;
+  const parts=S.nuiParts.filter(p=>p.data);
+  // ノックダウン：全パーツを合わせた範囲を少し広げて、縦横の粗い格子
+  if(P.kd&&parts.length){
+    busy("ノックダウンを作っています…"); await tick();
+    const u=new Uint8Array(n);
+    for(const p of parts){ const d=p.data.data; for(let i=0;i<n;i++) if(d[i*4+3]>=128) u[i]=1; }
+    const R=Math.round(P.kdMg*ppm), tmp=new Uint8Array(n), ki=new Int32Array(n).fill(-1);
+    for(let y=0;y<H;y++){ let last=-1e9; for(let x=0;x<W;x++){ if(u[y*W+x])last=x; if(x-last<=R)tmp[y*W+x]=1; }
+      last=1e9; for(let x=W-1;x>=0;x--){ if(u[y*W+x])last=x; if(last-x<=R)tmp[y*W+x]=1; } }
+    for(let x=0;x<W;x++){ let last=-1e9; for(let y=0;y<H;y++){ if(tmp[y*W+x])last=y; if(y-last<=R)ki[y*W+x]=0; }
+      last=1e9; for(let y=H-1;y>=0;y--){ if(tmp[y*W+x])last=y; if(last-y<=R)ki[y*W+x]=0; } }
+    const L=labelComponents(ki,W,H), kc=hex2rgb(P.kdCol);
+    for(const c of L.list){
+      if(c.n<1*ppm*ppm) continue;
+      const box={x0:c.x0-1,y0:c.y0-1,x1:c.x1+1,y1:c.y1+1};
+      for(const a of [0,90]){
+        const f=scanFill(L.comp,c.id,W,H,box,a,P.kdSp,3.5,tail(),true);
+        if(f.stitches.length>2) blocks.push({type:"fill",color:kc,colorIdx:900,region:"kd"+c.id+"_"+a,part:"ノックダウン",...f});
+      }
+    }
+  }
+  const LPn={satW:0.4,satMax:5,pitch:P.pitch,runLen:P.runLen,minW:0.12,minLine:0.4,pathSm:1,minSW:Math.max(0.5,P.minSW),thinMode:"grow",extend:P.extend};
+  for(const [pi,p] of S.nuiParts.entries()){
+    if(!p.data) continue;
+    busy(p.name+"を縫っています…"); await tick();
+    const pc=partColors(p.data.data,n,ppm); if(!pc) continue;
+    pc.col.forEach((col,ci)=>{
+      const cid=1000+pi*10+ci, m=new Uint8Array(n); let cnt=0;
+      for(let i=0;i<n;i++) if(pc.idx[i]===ci){ m[i]=1; cnt++; }
+      if(cnt<0.15*ppm*ppm) return;
+      const tag=b=>Object.assign(b,{colorIdx:cid,part:p.name});
+      if(p.kind==="tatami"){
+        const ti=new Int32Array(n).fill(-1); for(let i=0;i<n;i++) if(m[i]) ti[i]=0;
+        const L=labelComponents(ti,W,H);
+        for(const c of L.list){
+          if(c.n<0.2*ppm*ppm) continue;
+          const box={x0:c.x0-1,y0:c.y0-1,x1:c.x1+1,y1:c.y1+1};
+          const f=scanFill(L.comp,c.id,W,H,box,P.nuiAng,P.dens,P.maxLen,tail(),true);
+          if(P.underlay && c.n>=P.ulMin*ppm*ppm && f.stitches.length>2){
+            const u=scanFill(L.comp,c.id,W,H,box,P.nuiAng+90,1.2,3.0,f.stitches[0],true);
+            if(u.stitches.length>2){ const o=orientUnderlay(u,f.stitches[0]);
+              blocks.push(tag({type:"underlay",color:col,region:"n"+pi+"_"+c.id,stitches:o.stitches,jumps:o.jumps})); }
+          }
+          if(f.stitches.length>2) blocks.push(tag({type:"fill",color:col,region:"n"+pi+"_"+c.id,...f}));
+        }
+      } else if(p.kind==="vsatin"){
+        for(const pts of vSatin(m,W,H,ppm,P.pitch,P.lsMax)){
+          blocks.push(tag({type:"line",color:col,region:"n"+pi+"v",stitches:pts,jumps:[]})); ls.satin++;
+        }
+      } else {
+        const O=Object.assign({},LPn, p.kind==="run"?{satW:99}:{});
+        const st={paths:0,satin:0,run:0};
+        for(const b of buildLineBlocks(m,col,W,H,ppm,st,"text",O)) blocks.push(tag(b));
+        ls.paths+=st.paths; ls.satin+=st.satin; ls.run+=st.run;
+      }
+    });
+    await tick();
+  }
+  busy("糸切りを判定しています…"); await tick();
+  ls.covSaved=finalizeBlocks(blocks,W,H,ppm,S.sizeMm);
+  S.blocks=blocks; S.lineStats=ls; S.hi=null; S.offGroups=[];
+  buildGroups(); computeStats(ls); $("#play").value=1000; drawPreview();
+  $("#status").classList.remove("on");
+}
+
 /* ---------------- プレビューで動かす ----------------
    1本指で移動、2本指で拡大縮小。触った物（文字が優先）が動く。
    動かしている間は今の針目をそのまま動かして見せ、指を離したら設定に反映して作り直す */
 const dragTarget=b=>b.colorIdx===-3?"txt":"img";
 function imgRect(D){                          // 絵の範囲 [x,y,w,h] mm（枠の中心が原点）
-  if(!S.imgFill) return null;
-  const im=S.imgFill, s=Math.min(P.sizeMm/im.width,P.sizeMm/im.height), w=im.width*s, h=im.height*s;
+  const im=S.nui?nuiRef():S.imgFill; if(!im) return null;
+  const s=Math.min(P.sizeMm/im.width,P.sizeMm/im.height), w=im.width*s, h=im.height*s;
   let r=[P.imgX-w/2,P.imgY-h/2,w,h];
   if(D) r=[r[0]*D.s+D.tx, r[1]*D.s+D.ty, w*D.s, h*D.s];
   return r;
@@ -3517,7 +3758,7 @@ $("#pickBtn").addEventListener("click",()=>{
 /* 設定の変更を検知して、必要な所だけ作り直す。実行中に変わったら終わってからもう一度 */
 let schedTO=null, running=false, again=false, lastSig="";
 const sig=()=>JSON.stringify([P,[...S.lineSet],[...S.skipSet],[...S.colorOpt]]);
-const hasSource=()=>!!S.imgFill || !!(P.txt||"").trim();
+const hasSource=()=>S.nui ? S.nuiParts.some(p=>p.img) : (!!S.imgFill || !!(P.txt||"").trim());
 function schedule(ms,force){
   clearTimeout(schedTO); schedTO=null;
   if(!hasSource() && !S.blocks.length && !S.offGroups.length) return;
@@ -3536,6 +3777,13 @@ async function rebuild(mode){
       $("#stat").innerHTML="<span>画像を選ぶか、文字を入れてください</span>";
       $("#btnG").disabled=true;
     }else{
+      if(S.nui){
+        if(S.nuiKey!==nuiKey()||S.ppm!==P.ppm) rasterNui();
+        lastSig=sig(); await generateNui();
+        S.drag=null; S.dragHold=false; restoreOrder();
+        if(S.offKeys.size){ splitOff(); if(S.offGroups.length) applyOrder(); }
+        drawPreview();
+      } else {
       const stale = !S.idx || S.newImg || S.ppm!==P.ppm || S.imgKey!==imgKey() || S.kDone!==P.k || S.qDone!==qKey();
       if(mode || stale){
         const fresh = mode==="quant" || !S.idx || S.newImg==="all";
@@ -3555,6 +3803,7 @@ async function rebuild(mode){
       if(hi!=null && S.groups.length===n){ S.hi=hi; renderOrder(); }
       if(pv!=="1000") $("#play").value=pv;
       drawPreview();
+      }
     }
     $("#btnG").classList.remove("need");
   }catch(e){ console.error(e); say("生成に失敗: "+(e&&e.message?e.message:e)); }
