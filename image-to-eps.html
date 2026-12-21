@@ -652,7 +652,7 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
 
 <script>
 "use strict";
-const APP_VERSION="1.9.4", APP_DATE="2026-12-20";   // 更新したらここを変える
+const APP_VERSION="1.9.5", APP_DATE="2026-12-20";   // 更新したらここを変える
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const tick=()=>new Promise(r=>setTimeout(r,0));
 $("#ver").textContent="v"+APP_VERSION; $("#ver").title=APP_DATE;
@@ -1198,6 +1198,23 @@ function shapeSatinBlocks(mask,color,W,H,ppm,O){
   const dist=distTransform(mask,W,H);
   const segs=textSegs(mask,dist,W,H,ppm,Object.assign({},O,{minSW:0.05}));
   const px=v=>(v+S.sizeMm/2)*ppm;
+  // 中心線が取れなかった小さな形（鼻の点など）は、長い向きに1本の線を通す
+  { const ti=new Int32Array(W*H).fill(-1); for(let i=0;i<W*H;i++) if(mask[i]) ti[i]=0;
+    const L=labelComponents(ti,W,H), hit=new Set();
+    for(const sg of segs) for(const q of sg.pts){ const x=Math.round(px(q[0])),y=Math.round(px(q[1]));
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const a=x+dx,b=y+dy; if(a>=0&&b>=0&&a<W&&b<H&&L.comp[b*W+a]>=0) hit.add(L.comp[b*W+a]);} }
+    for(const c of L.list){
+      if(hit.has(c.id)||c.n<2) continue;
+      let sx=0,sy=0,k=0; for(let y=c.y0;y<=c.y1;y++)for(let x=c.x0;x<=c.x1;x++) if(L.comp[y*W+x]===c.id){sx+=x;sy+=y;k++;}
+      const mx=sx/k,my=sy/k; let a=0,b=0,d=0;
+      for(let y=c.y0;y<=c.y1;y++)for(let x=c.x0;x<=c.x1;x++) if(L.comp[y*W+x]===c.id){const u=x-mx,v=y-my;a+=u*u;b+=u*v;d+=v*v;}
+      const th=0.5*Math.atan2(2*b,a-d), ux=Math.cos(th), uy=Math.sin(th); let lo=1e9,hi=-1e9;
+      for(let y=c.y0;y<=c.y1;y++)for(let x=c.x0;x<=c.x1;x++) if(L.comp[y*W+x]===c.id){const t=(x-mx)*ux+(y-my)*uy; if(t<lo)lo=t; if(t>hi)hi=t;}
+      lo+=0.5; hi-=0.5; if(hi-lo<1){ lo=-0.5; hi=0.5; }
+      const pts=[]; for(let t=lo;t<=hi+1e-6;t+=Math.max(0.5,(hi-lo)/8)) pts.push([toMM(mx+ux*t),toMM(my+uy*t)]);
+      if(pts.length<2) pts.push([toMM(mx+ux*hi),toMM(my+uy*hi)]);
+      segs.push({pts,w:pts.map(()=>0.5),len:pathLen(pts)});
+    } }
   const inM=(x,y)=>{const a=Math.round(x),b=Math.round(y);return a>=0&&b>=0&&a<W&&b<H&&mask[b*W+a]===1;};
   const ray=(x,y,nx,ny,cap)=>{let t=0;while(t<cap&&inM(x+nx*(t+0.25),y+ny*(t+0.25)))t+=0.25;return t;};
   const sm=a=>{let v=a.slice();for(let k=0;k<2;k++){const q=v.slice();for(let i=1;i<v.length-1;i++)q[i]=(v[i-1]+2*v[i]+v[i+1])/4;v=q;}return v;};
@@ -1212,10 +1229,12 @@ function shapeSatinBlocks(mask,color,W,H,ppm,O){
       N.push([nx,ny]); A.push(ray(X,Y,nx,ny,cap)/ppm); B.push(ray(X,Y,-nx,-ny,cap)/ppm);
     }
     const a2=sm(A), b2=sm(B), avg=(a2.reduce((p,v)=>p+v,0)+b2.reduce((p,v)=>p+v,0))/rp.length;
-    let pts=[];
-    if(avg<O.satW*0.75) pts=makeRun(s.pts,O.runLen,true);
-    else for(let i=0;i<rp.length;i++){
-      const [nx,ny]=N[i], up=i%2===0, h=Math.max(0.08,(up?a2[i]:b2[i])-0.03)*(up?1:-1);
+    // 細い所も糸が見える幅（既定0.4mm）は残す。太い所は実際の幅のまま
+    const minW=0.4, pts=[];
+    for(let i=0;i<rp.length;i++){
+      let a=Math.max(0,a2[i]-0.03), b=Math.max(0,b2[i]-0.03); const w=a+b;
+      if(w<minW){ const c=(a-b)/2; a=minW/2+c; b=minW/2-c; if(b<0.05){a=minW-0.05;b=0.05} if(a<0.05){b=minW-0.05;a=0.05} }
+      const [nx,ny]=N[i], up=i%2===0, h=up?a:-b;
       pts.push([rp[i][0]+nx*h, rp[i][1]+ny*h]);
     }
     if(pts&&pts.length>=2) outs.push(pts);
