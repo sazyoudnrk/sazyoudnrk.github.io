@@ -579,7 +579,7 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
       <h4>2. 色を決めて調整する</h4>
       <p>画像を選ぶと自動で減色してステッチを作ります。<b>塗り／線／縫わない</b> は「順番」タブで色ごとに切り替えます。絵の外側の色は自動で「背景」になり、外側だけ縫いません。違う色を背景にしたいときは、「順番」タブの⚙で「背景にする」をオンに。</p>
       <p>プレビューの下の<b>戻す／やり直す</b>で、設定・色の指定・縫う順・画像の差し替えを行き来できます（最大60手。ページを閉じると消えます）。</p>
-      <p><b>ぬいモード</b>（「画像・減色」タブで切り替え）：白目・目の塗り・目の輪郭・瞳孔・まぶた・ハイライト…と、パーツごとに同じキャンバスサイズの透過PNGを入れます。パーツごとに縫い方（タタミ／線サテン／縦サテン／走り縫い）を選べ、上から順に縫います。縦サテンは上の縁から下の縁まで1本で縫い、設定より長い所はロング＆ショートで段に分けます。毛足のある布用に、最初にノックダウン（粗い格子）を縫います。</p>
+      <p><b>ぬいモード</b>（「画像・減色」タブで切り替え）：白目・目の塗り・目の輪郭・瞳孔・まぶた・ハイライト…と、パーツごとに同じキャンバスサイズの透過PNGを入れます。パーツごとに縫い方（タタミ／線サテン／髪＝走り縫いで1本なぞってからサテン／縦サテン／走り縫い）を選べ、上から順に縫います。縦サテンは上の縁から下の縁まで1本で縫い、設定より長い所はロング＆ショートで段に分けます。毛足のある布用に、最初にノックダウン（粗い格子）を縫います。</p>
       <p>プレビューは枠全体を表示します。文字や絵は<b>ドラッグで移動、2本指で拡大縮小</b>できます（文字に触れると文字、それ以外は絵が動く）。</p>
       <p>プレビューは上に固定されています。下のタブで設定を変えると、少し待って自動で作り直します。重いときは右上の<b>自動</b>を切り、変え終わってから<b>生成</b>を押してください。</p>
 
@@ -652,7 +652,7 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
 
 <script>
 "use strict";
-const APP_VERSION="1.9", APP_DATE="2026-12-20";   // 更新したらここを変える
+const APP_VERSION="1.9.2", APP_DATE="2026-12-20";   // 更新したらここを変える
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const tick=()=>new Promise(r=>setTimeout(r,0));
 $("#ver").textContent="v"+APP_VERSION; $("#ver").title=APP_DATE;
@@ -3416,9 +3416,9 @@ function drawPreview(){
 
 /* ---------------- ぬいモード ----------------
    パーツ（白目・目の塗り…）ごとの透過画像を、パーツごとの縫い方で上から順に縫う */
-const NUI_KINDS={tatami:"タタミ",line:"線サテン",vsatin:"縦サテン",run:"走り縫い"};
+const NUI_KINDS={tatami:"タタミ",line:"線サテン",hair:"髪（なぞり＋サテン）",vsatin:"縦サテン",run:"走り縫い"};
 const NUI_DEF=[["白目","tatami"],["目の塗り","tatami"],["目の輪郭","line"],["瞳孔","vsatin"],["まぶた","line"],
-  ["ハイライト","vsatin"],["下まつげ","line"],["口","line"]];
+  ["ハイライト","vsatin"],["下まつげ","line"],["口","line"],["眉毛","line"],["前髪","hair"]];
 S.nui=false; S.nuiParts=NUI_DEF.map(([name,kind],i)=>({id:i,name,kind,img:null}));
 let nuiSeq=NUI_DEF.length;
 const nuiRef=()=>S.nuiParts.find(p=>p.img)?.img||null;
@@ -3596,6 +3596,25 @@ async function generateNui(){
       } else if(p.kind==="vsatin"){
         for(const pts of vSatin(m,W,H,ppm,P.pitch,P.lsMax)){
           blocks.push(tag({type:"line",color:col,region:"n"+pi+"v",stitches:pts,jumps:[]})); ls.satin++;
+        }
+      } else if(p.kind==="hair"){
+        // 線ごとに、まず走り縫いで1本なぞってから、その上をサテンで覆う
+        const ti=new Int32Array(n).fill(-1); for(let i=0;i<n;i++) if(m[i]) ti[i]=0;
+        const L=labelComponents(ti,W,H);
+        const comps=L.list.filter(c=>c.n>=0.1*ppm*ppm);
+        for(const c of comps){
+          const cm=new Uint8Array(n); for(let i=0;i<n;i++) if(L.comp[i]===c.id) cm[i]=1;
+          const st={paths:0,satin:0,run:0};
+          const runs=buildLineBlocks(cm,col,W,H,ppm,st,"text",Object.assign({},LPn,{satW:99,runLen:Math.min(2,P.runLen)}));
+          const sats=buildLineBlocks(cm,col,W,H,ppm,st,"text",Object.assign({},LPn,{satW:0}));
+          for(const b of runs){ b.type="underlay"; blocks.push(tag(b)); }
+          const end=tail();
+          for(const b of sats){
+            const z=b.stitches;                // なぞりの終わりに近い側から縫い始める
+            if(end&&z.length>2&&Math.hypot(z[z.length-1][0]-end[0],z[z.length-1][1]-end[1])<Math.hypot(z[0][0]-end[0],z[0][1]-end[1])&&!b.jumps.length) z.reverse();
+            blocks.push(tag(b));
+          }
+          ls.satin+=sats.length; ls.paths+=st.paths;
         }
       } else {
         const O=Object.assign({},LPn, p.kind==="run"?{satW:99}:{});
