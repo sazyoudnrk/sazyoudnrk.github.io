@@ -254,6 +254,8 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
         <input type="range" id="pLsMax" min="3" max="12" step="0.5" value="7"><span class="val" id="vLsMax"></span></div>
       <div class="row"><span class="lb">塗りの角度<small>白目・目の塗りなどのタタミ</small></span>
         <input type="range" id="pNuiAng" min="0" max="179" step="1" value="90"><span class="val" id="vNuiAng"></span></div>
+      <div class="row"><span class="lb">境目の重なり<small>塗りを隣の色の下へこの幅だけ広げて、縫い縮みで隙間が出ないようにする（絵の外には出さない）</small></span>
+        <input type="range" id="pNuiOv" min="0" max="0.8" step="0.05" value="0.3"><span class="val" id="vNuiOv"></span></div>
     </div>
     <h3>毛足対策（ノックダウン）</h3>
     <div class="body">
@@ -652,7 +654,7 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
 
 <script>
 "use strict";
-const APP_VERSION="1.9.5", APP_DATE="2026-12-20";   // 更新したらここを変える
+const APP_VERSION="1.9.6", APP_DATE="2026-12-20";   // 更新したらここを変える
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const tick=()=>new Promise(r=>setTimeout(r,0));
 $("#ver").textContent="v"+APP_VERSION; $("#ver").title=APP_DATE;
@@ -1219,25 +1221,59 @@ function shapeSatinBlocks(mask,color,W,H,ppm,O){
   const ray=(x,y,nx,ny,cap)=>{let t=0;while(t<cap&&inM(x+nx*(t+0.25),y+ny*(t+0.25)))t+=0.25;return t;};
   const sm=a=>{let v=a.slice();for(let k=0;k<2;k++){const q=v.slice();for(let i=1;i<v.length-1;i++)q[i]=(v[i-1]+2*v[i]+v[i+1])/4;v=q;}return v;};
   const outs=[];
+  // 長い線から縫う。後の線（枝・ハネ）は、先の線で覆った所を飛ばして縁から始める
+  const cov=new Uint8Array(W*H);
+  const stamp=(p,q)=>{ const x0=px(p[0]),y0=px(p[1]),x1=px(q[0]),y1=px(q[1]), n=Math.ceil(Math.hypot(x1-x0,y1-y0)*2)+1;
+    for(let t=0;t<=n;t++){ const x=Math.round(x0+(x1-x0)*t/n), y=Math.round(y0+(y1-y0)*t/n);
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const a=x+dx,b=y+dy; if(a>=0&&b>=0&&a<W&&b<H) cov[b*W+a]=1;} } };
+  // 角で折れ曲がる線（まぶたの端のハネなど）は角で分ける。曲がったまま振ると扇形に交差する
+  { const out=[];
+    for(const sg of segs){
+      const q=resample(sg.pts,0.15); if(q.length<6){ out.push(sg); continue; }
+      const hwMax=Math.max(0.3,...sg.w)/2, k=Math.max(2,Math.round(hwMax/0.15));
+      const hd=i=>{const a=q[Math.max(0,i-k)],b=q[Math.min(q.length-1,i)];return Math.atan2(b[1]-a[1],b[0]-a[0]);};
+      const hd2=i=>{const a=q[i],b=q[Math.min(q.length-1,i+k)];return Math.atan2(b[1]-a[1],b[0]-a[0]);};
+      const turn=q.map((_,i)=>{ if(i<k||i>q.length-1-k) return 0; let d=Math.abs(hd2(i)-hd(i)); if(d>Math.PI)d=2*Math.PI-d; return d; });
+      const cuts=[]; for(let i=1;i<q.length-1;i++) if(turn[i]>0.9&&turn[i]>=turn[i-1]&&turn[i]>=turn[i+1]&&(!cuts.length||i-cuts[cuts.length-1]>k)) cuts.push(i);
+      if(!cuts.length){ out.push(sg); continue; }
+      let st=0; for(const c of [...cuts,q.length-1]){ const pts=q.slice(st,c+1); if(pts.length>=2) out.push({pts,w:pts.map(()=>hwMax*2),len:pathLen(pts)}); st=c; }
+    }
+    segs.length=0; segs.push(...out); }
+  segs.sort((u,v)=>v.len-u.len);
   for(const s of segs){
     const rp=resample(s.pts,O.pitch); if(rp.length<2) continue;
     const N=[],A=[],B=[];
     for(let i=0;i<rp.length;i++){
-      const a=rp[Math.max(0,i-2)], b=rp[Math.min(rp.length-1,i+2)];
+      const X=px(rp[i][0]),Y=px(rp[i][1]);
+      const xi=Math.min(W-1,Math.max(0,Math.round(X))), yi=Math.min(H-1,Math.max(0,Math.round(Y)));
+      const hw=Math.max(dist[yi*W+xi],1);
+      // 向きは太さに見合う範囲でならす（きついカーブで針目が交差しないように）
+      const k=Math.max(2,Math.round(hw/ppm/O.pitch));
+      const a=rp[Math.max(0,i-k)], b=rp[Math.min(rp.length-1,i+k)];
       let tx=b[0]-a[0],ty=b[1]-a[1]; const L=Math.hypot(tx,ty)||1e-9; tx/=L;ty/=L;
-      const nx=-ty,ny=tx, X=px(rp[i][0]),Y=px(rp[i][1]), cap=O.satMax/2*ppm;
+      const nx=-ty,ny=tx;
+      // 枝分かれした所で隣の枝まで測らないよう、その場の太さの1.5倍までに抑える
+      const cap=Math.min(O.satMax/2*ppm, hw*1.5+1);
       N.push([nx,ny]); A.push(ray(X,Y,nx,ny,cap)/ppm); B.push(ray(X,Y,-nx,-ny,cap)/ppm);
     }
-    const a2=sm(A), b2=sm(B), avg=(a2.reduce((p,v)=>p+v,0)+b2.reduce((p,v)=>p+v,0))/rp.length;
-    // 細い所も糸が見える幅（既定0.4mm）は残す。太い所は実際の幅のまま
-    const minW=0.4, pts=[];
+    const a2=sm(A), b2=sm(B);
+    const minW=0.4, E=[];
     for(let i=0;i<rp.length;i++){
       let a=Math.max(0,a2[i]-0.03), b=Math.max(0,b2[i]-0.03); const w=a+b;
       if(w<minW){ const c=(a-b)/2; a=minW/2+c; b=minW/2-c; if(b<0.05){a=minW-0.05;b=0.05} if(a<0.05){b=minW-0.05;a=0.05} }
-      const [nx,ny]=N[i], up=i%2===0, h=up?a:-b;
-      pts.push([rp[i][0]+nx*h, rp[i][1]+ny*h]);
+      const [nx,ny]=N[i]; E.push([[rp[i][0]+nx*a, rp[i][1]+ny*a],[rp[i][0]-nx*b, rp[i][1]-ny*b]]);
     }
-    if(pts&&pts.length>=2) outs.push(pts);
+    // 先に縫った線に中心が入っている所を外し、残りを区間ごとに縫う
+    const free=rp.map(q=>{const x=Math.round(px(q[0])),y=Math.round(px(q[1])); return !(x>=0&&y>=0&&x<W&&y<H&&cov[y*W+x]);});
+    let i=0;
+    while(i<rp.length){
+      if(!free[i]){i++;continue;}
+      let j=i; while(j<rp.length&&free[j]) j++;
+      { const i0=Math.max(0,i-2), j0=Math.min(rp.length,j+2);   // 先の線の縁に少し重ねて隙間を作らない
+        if(j0-i0>=2){ const pts=[]; for(let q=i0;q<j0;q++) pts.push(E[q][(q-i0)%2]); outs.push(pts); } }
+      i=j;
+    }
+    for(let q=0;q<rp.length;q++) if(free[q]) stamp(E[q][0],E[q][1]);
   }
   // 近い順につなぐ
   const st=[], jm=[]; const used=new Array(outs.length).fill(false); let cur=null;
@@ -3029,7 +3065,7 @@ function exportPES(){
 }
 
 /* ---------------- 設定の入出力 ---------------- */
-const CFG_IDS=["pSize","pImgX","pImgY","pPpm","pK","pQGap","pQMin","pTrim","pKeep","pDetour","pTrimPol","pLock","pBg","pBgFill","pCover",
+const CFG_IDS=["pNuiOv","pSize","pImgX","pImgY","pPpm","pK","pQGap","pQMin","pTrim","pKeep","pDetour","pTrimPol","pLock","pBg","pBgFill","pCover",
   "pDens","pLen","pAng","pPca","pMinA","pMinFW","pSm","pUnder","pUL","pULC","pULIn","pULMin",
   "pEdgeMode","pEdgeCol","pEdgeHex","pClipEdge","pERect","pETh","pESatW","pESatMax","pEPitch","pERun",
   "pEThinMode","pEMinSW","pEMinW","pEMinL","pESmooth",
@@ -3535,7 +3571,7 @@ function setMode(m){
 }
 $$("#modeSeg button").forEach(b=>b.addEventListener("click",()=>{ if((b.dataset.mode==="nui")!==S.nui) setMode(b.dataset.mode); }));
 $("#pHoop").addEventListener("change",e=>{ HOOP=+e.target.value; drawPreview(); schedule(0,true); });
-bindRange("#pLsMax","lsMax",v=>v+"mm"); bindRange("#pNuiAng","nuiAng",v=>v+"°");
+bindRange("#pLsMax","lsMax",v=>v+"mm"); bindRange("#pNuiOv","nuiOv",v=>v.toFixed(2)+"mm"); bindRange("#pNuiAng","nuiAng",v=>v+"°");
 bindRange("#pKdSp","kdSp",v=>v.toFixed(1)+"mm"); bindRange("#pKdMg","kdMg",v=>v.toFixed(1)+"mm");
 chk("#pKd","kd"); P.kdCol=$("#pKdCol").value; $("#pKdCol").addEventListener("input",e=>P.kdCol=e.target.value);
 
@@ -3619,6 +3655,7 @@ async function generateNui(){
   routeBudget=400;
   const tail=()=>blocks.length?blocks[blocks.length-1].stitches[blocks[blocks.length-1].stitches.length-1]:null;
   const parts=S.nuiParts.filter(p=>p.data);
+  const allU=new Uint8Array(n); for(const p of parts){ const d=p.data.data; for(let i=0;i<n;i++) if(d[i*4+3]>=128) allU[i]=1; }
   // ノックダウン：全パーツを合わせた範囲を少し広げて、縦横の粗い格子
   S.kdUnion=null;
   if(P.kd&&parts.length){
@@ -3655,6 +3692,10 @@ async function generateNui(){
       if(cnt<0.15*ppm*ppm) return;
       const tag=b=>Object.assign(b,{colorIdx:cid,part:p.name});
       if(p.kind==="tatami"){
+        // 境目の重なり：隣の色・パーツの下へ少し広げる（全パーツの範囲の外には出さない）
+        const ov=(P.nuiOv||0)*ppm;
+        if(ov>0.5){ const bg=new Uint8Array(n); for(let i=0;i<n;i++) bg[i]=m[i]?0:1;
+          const d2=edt2(m,W,H); for(let i=0;i<n;i++) if(!m[i]&&allU[i]&&d2[i]<=ov*ov) m[i]=1; }
         const ti=new Int32Array(n).fill(-1); for(let i=0;i<n;i++) if(m[i]) ti[i]=0;
         const L=labelComponents(ti,W,H);
         for(const c of L.list){
