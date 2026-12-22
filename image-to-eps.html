@@ -160,6 +160,8 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
 .nuirow .nm small{display:block;color:var(--ink-2);font-size:11.5px}
 .nuirow select{font-family:inherit;font-size:16px;max-width:120px;padding:3px}
 .nuirow{flex-wrap:wrap}
+.fit{display:flex;align-items:center;gap:4px}
+.fit input{width:70px;font-size:16px;padding:4px}
 .nuirow .opt{display:flex;gap:6px;flex-basis:100%;padding-left:52px}
 .nuirow .opt[hidden]{display:none}
 .nuirow .opt select{font-size:16px;max-width:120px;padding:2px}
@@ -342,7 +344,9 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
     </div>
     <div class="body">
       <div class="row"><span class="lb">絵の大きさ<small>プレビューで2本指でも変えられる</small></span>
-        <input type="range" id="pSize" min="10" max="100" step="1" value="90"><span class="val" id="vSize"></span></div>
+        <input type="range" id="pSize" min="10" max="200" step="0.1" value="90"><span class="val" id="vSize"></span></div>
+      <div class="row"><span class="lb">縫い上がりの大きさ<small>横か縦の長さを入れると、縫い上がりがその大きさになるよう絵の大きさを合わせる</small></span>
+        <span class="fit">横<input type="number" id="fitW" min="3" max="200" step="0.1" inputmode="decimal">縦<input type="number" id="fitH" min="3" max="200" step="0.1" inputmode="decimal">mm</span></div>
       <div class="row"><span class="lb">絵の横位置<small>プレビューでドラッグしても動かせる</small></span>
         <input type="range" id="pImgX" min="-50" max="50" step="0.5" value="0"><span class="val" id="vImgX"></span></div>
       <div class="row"><span class="lb">絵の縦位置</span>
@@ -591,7 +595,7 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
       <h4>2. 色を決めて調整する</h4>
       <p>画像を選ぶと自動で減色してステッチを作ります。<b>塗り／線／縫わない</b> は「順番」タブで色ごとに切り替えます。絵の外側の色は自動で「背景」になり、外側だけ縫いません。違う色を背景にしたいときは、「順番」タブの⚙で「背景にする」をオンに。</p>
       <p>プレビューの下の<b>戻す／やり直す</b>で、設定・色の指定・縫う順・画像の差し替えを行き来できます（最大60手。ページを閉じると消えます）。</p>
-      <p><b>ぬいモード</b>（「画像・減色」タブで切り替え）：白目・目の塗り・目の輪郭・瞳孔・まぶた・ハイライト…と、パーツごとに同じキャンバスサイズの透過PNGを入れます。パーツごとに縫い方（タタミ／線サテン／髪＝走り縫いで1本なぞってからサテン／縦サテン／走り縫い）を選べ、上から順に縫います。縦サテンは上の縁から下の縁まで1本で縫い、設定より長い所はロング＆ショートで段に分けます。毛足のある布用に、最初にノックダウン（粗い格子）を絵の範囲の内側だけに縫います。線サテンは線の太り・細りに合わせて振り幅が変わります。</p>
+      <p><b>ぬいモード</b>（「画像・減色」タブで切り替え）：白目・目の塗り・目の輪郭・瞳孔・まぶた・ハイライト…と、パーツごとに同じキャンバスサイズの透過PNGを入れます。パーツごとに縫い方（タタミ／線サテン／髪＝走り縫いで1本なぞってからサテン／縦サテン／走り縫い）を選べ、上から順に縫います。縦サテンは上の縁から下の縁まで1本で縫い、設定より長い所はロング＆ショートで段に分けます。「型紙ガイド」パーツ（ガイド線：粗め3mm／細かめ1.5mm）は、型紙を切り出す目安の線を1本の走り縫いでなぞり、ほかのどれよりも先に縫います。毛足のある布用に、そのあとノックダウン（粗い格子）を絵の範囲の内側だけに縫います。線サテンは線の太り・細りに合わせて振り幅が変わります。</p>
       <p>プレビューは枠全体を表示します。文字や絵は<b>ドラッグで移動、2本指で拡大縮小</b>できます（文字に触れると文字、それ以外は絵が動く）。</p>
       <p>プレビューは上に固定されています。下のタブで設定を変えると、少し待って自動で作り直します。重いときは右上の<b>自動</b>を切り、変え終わってから<b>生成</b>を押してください。</p>
 
@@ -664,7 +668,7 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
 
 <script>
 "use strict";
-const APP_VERSION="1.12", APP_DATE="2026-12-20";   // 更新したらここを変える
+const APP_VERSION="1.14", APP_DATE="2026-12-20";   // 更新したらここを変える
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const tick=()=>new Promise(r=>setTimeout(r,0));
 $("#ver").textContent="v"+APP_VERSION; $("#ver").title=APP_DATE;
@@ -692,8 +696,24 @@ function bindRange(id,key,fmt){
   const upd=()=>{P[key]=parseFloat(el.value); if(out) out.textContent=fmt(P[key]);};
   el.addEventListener("input",upd); upd();
 }
-bindRange("#pSize","sizeMm",v=>v+"mm");
+bindRange("#pSize","sizeMm",v=>(Math.round(v*10)/10)+"mm");
 bindRange("#pImgX","imgX",v=>v+"mm");
+/* 縫い上がりの大きさを指定：今の縫いデータの幅（高さ）との比で絵の大きさを変え、作り直したあとにもう一度合わせる */
+let FIT=null;
+function fitApply(){
+  if(!FIT||!S.stats) return;
+  const cur=FIT.ax==="w"?S.stats.w:S.stats.h; if(!(cur>0)) return;
+  const ns=Math.max(10,Math.min(200,Math.round(P.sizeMm*FIT.t/cur*10)/10));
+  if(Math.abs(ns-P.sizeMm)<0.05){ FIT=null; return; }
+  const e=$("#pSize"); e.value=ns; e.dispatchEvent(new Event("input",{bubbles:true})); e.dispatchEvent(new Event("change",{bubbles:true}));
+}
+function fitAfterStats(){
+  const s=S.stats; if(!s) return;
+  for(const [id,v] of [["#fitW",s.w],["#fitH",s.h]]){ const e=$(id); if(e&&document.activeElement!==e) e.value=v?v.toFixed(1):""; }
+  if(FIT){ const cur=FIT.ax==="w"?s.w:s.h; if(Math.abs(cur-FIT.t)<=0.15||++FIT.n>3) FIT=null; else fitApply(); }
+}
+for(const [id,ax] of [["#fitW","w"],["#fitH","h"]]) $(id).addEventListener("change",e=>{
+  const t=parseFloat(e.target.value); if(!(t>0)) return; FIT={ax,t,n:0}; fitApply(); e.target.blur(); });
 bindRange("#pImgY","imgY",v=>v+"mm");
 bindRange("#pK","k",v=>v+"色");
 bindRange("#pQGap","qGap",v=>v);
@@ -2839,7 +2859,7 @@ function computeStats(ls){
   S.stats={n,jumps:jumps+trims,changes,ls,regions:regions.size,loose,looseMax,
     w:n?maxx-minx:0, h:n?maxy-miny:0};
   const s=S.stats;
-  const over = s.w>100||s.h>100;
+  const over = s.w>HOOP||s.h>HOOP;
   $("#stat").innerHTML=
     `<span class="${s.n>40000?'warn':''}">ステッチ <b>${s.n.toLocaleString()}</b></span>`+
     `<span>糸替え <b>${Math.max(0,s.changes-1)}</b>回</span>`+
@@ -2851,6 +2871,7 @@ function computeStats(ls){
     (ls.text?`<span>文字 <b>${ls.text}</b>本</span>`:"")+
     (ls.edge?`<span>枠線 <b>${ls.edge}</b>本（最後）${ls.rect?"・長方形に整形":""}</span>`:"")+
     (ls.covSaved?`<span>覆われて省略 <b>${ls.covSaved}</b>回</span>`:"");
+  fitAfterStats();
 }
 
 /* 糸切りの判断
@@ -3682,11 +3703,11 @@ function drawPreview(){
 
 /* ---------------- ぬいモード ----------------
    パーツ（白目・目の塗り…）ごとの透過画像を、パーツごとの縫い方で上から順に縫う */
-const NUI_KINDS={tatami:"タタミ",line:"線サテン",hair:"髪（なぞり＋サテン）",vsatin:"縦サテン",run:"走り縫い（3重）"};
+const NUI_KINDS={guideC:"ガイド線（粗め3mm）",guideF:"ガイド線（細かめ1.5mm）",tatami:"タタミ",line:"線サテン",hair:"髪（なぞり＋サテン）",vsatin:"縦サテン",run:"走り縫い（3重）"};
 // 縫う順：位置の基準になる白目→まぶた→下まつげを先に、厚くなる瞳は後に（縫い縮みでずれるのを防ぐ）
-const NUI_DEF=[["白目","tatami"],["まぶた","line"],["下まつげ","line"],["目の塗り","tatami"],["目の輪郭","line"],["瞳孔","vsatin"],
+const NUI_DEF=[["型紙ガイド","guideC"],["白目","tatami"],["まぶた","line"],["下まつげ","line"],["目の塗り","tatami"],["目の輪郭","line"],["瞳孔","vsatin"],
   ["ハイライト","vsatin"],["口","run"],["眉毛","line"],["前髪","hair"]];
-S.nui=false; S.nuiParts=NUI_DEF.map(([name,kind],i)=>({id:i,name,kind,img:null,dm:name==="目の輪郭"||name==="瞳孔"?1.6:name==="まぶた"?1.5:name==="目の塗り"?1.3:1,wd:name==="まぶた"||name==="瞳孔"?0.4:0}));
+S.nui=false; S.nuiParts=NUI_DEF.map(([name,kind],i)=>({id:i,name,kind,img:null,dm:name==="目の輪郭"||name==="瞳孔"||name==="ハイライト"?1.6:name==="まぶた"?1.5:name==="目の塗り"||name==="白目"||name==="眉毛"?1.3:1,wd:name==="まぶた"||name==="瞳孔"||name==="ハイライト"?0.4:name==="眉毛"?0.6:0}));
 let nuiSeq=NUI_DEF.length;
 const nuiRef=()=>S.nuiParts.find(p=>p.img)?.img||null;
 const nuiKey=()=>imgKey()+"/"+S.nuiParts.map(p=>p.id+(p.img?"i"+p.img._n:"")).join(",");
@@ -3710,7 +3731,7 @@ function renderNui(){
       renderNui(); updateModeHint(); schedule(0,true);
     });
     const ks=d.querySelector("select.kd"), ds=d.querySelector("select.dm"), ws=d.querySelector("select.wd"), op=d.querySelector(".opt");
-    const vis=()=>{ op.hidden=p.kind==="run"; ws.hidden=p.kind==="tatami"; };
+    const vis=()=>{ op.hidden=p.kind==="run"||isGuide(p.kind); ws.hidden=p.kind==="tatami"; };
     ks.addEventListener("change",e=>{ p.kind=e.target.value; vis(); schedule(0,true); });
     vis();
     ds.addEventListener("change",e=>{ p.dm=+e.target.value; schedule(0,true); });
@@ -3819,12 +3840,44 @@ function vSatin(mask,W,H,ppm,pitch,lsMax){
   }
   return out;
 }
+const isGuide=k=>k==="guideC"||k==="guideF";
+/* 型紙の切り出し用ガイド：線の中心を1本の走り縫いでなぞる（往復しない） */
+function guideBlocks(m,color,W,H,ppm,step,startPt){
+  const dist=distTransform(m,W,H);
+  const segs=textSegs(m,dist,W,H,ppm,{satW:0.4,satMax:5,pitch:0.3,runLen:step,minW:0.12,minLine:0.4,pathSm:1,minSW:0.05,extend:true}).sort((a,b)=>b.len-a.len);
+  const out=[], done=[]; const used=new Array(segs.length).fill(false); let cur=startPt;
+  for(let k=0;k<segs.length;k++){
+    let bi=-1,bd=1e18,rev=false;
+    segs.forEach((sg,i)=>{ if(used[i])return; const a=sg.pts[0], b=sg.pts[sg.pts.length-1];
+      const d0=cur?Math.hypot(a[0]-cur[0],a[1]-cur[1]):0, d1=cur?Math.hypot(b[0]-cur[0],b[1]-cur[1]):1;
+      if(d0<bd){bd=d0;bi=i;rev=false} if(d1<bd){bd=d1;bi=i;rev=true} });
+    used[bi]=true; let pts=segs[bi].pts; if(rev) pts=pts.slice().reverse();
+    // もう縫った線をなぞり直すだけの重複部分は捨てる（線の分かれ目で中心線が重なって出るため）
+    { const q=resample(pts,0.3), near=pt=>done.some(d=>Math.hypot(d[0]-pt[0],d[1]-pt[1])<0.5);
+      const keep=q.map(pt=>!near(pt)); if(keep.filter(Boolean).length<2) continue;
+      let i0=keep.indexOf(true), i1=keep.lastIndexOf(true); pts=q.slice(Math.max(0,i0-1),Math.min(q.length,i1+2)); }
+    // 前の線の終わりのすぐそば(1mm以内)から続く線は、糸を切らずにそのまま続けて縫う
+    if(out.length&&cur&&Math.hypot(pts[0][0]-cur[0],pts[0][1]-cur[1])<=1.0){ pts=[cur,...pts]; const run=makeRun(pts,step,false); if(!run) continue;
+      const last=out[out.length-1]; last.stitches.push(...run.slice(1)); cur=run[run.length-1]; done.push(...resample(pts,0.3)); continue; }
+    const run=makeRun(pts,step,false); if(!run) continue;
+    out.push({type:"line",color,region:"guide",stitches:run,jumps:[],trimBefore:true}); cur=run[run.length-1]; done.push(...resample(pts,0.3));
+  }
+  return out;
+}
 async function generateNui(){
   const W=S.W,H=S.H,ppm=S.ppm,n=W*H, blocks=[], ls={paths:0,satin:0,run:0,thick:0,inside:0,edge:0};
   routeBudget=400;
   const tail=()=>blocks.length?blocks[blocks.length-1].stitches[blocks[blocks.length-1].stitches.length-1]:null;
-  const parts=S.nuiParts.filter(p=>p.data);
+  const parts=S.nuiParts.filter(p=>p.data&&!isGuide(p.kind));   // ガイド線は絵の範囲に数えない（ノックダウンや重なりの対象外）
   S.nuiGrid=true;
+  // 型紙ガイドは一番最初に縫う（布が縮む前に正しい形で）
+  for(const [pi,p] of S.nuiParts.entries()){
+    if(!p.data||!isGuide(p.kind)) continue;
+    busy(p.name+"を縫っています…"); await tick();
+    const pc=partColors(p.data.data,n,ppm); if(!pc) continue;
+    pc.col.forEach((col,ci)=>{ const m=new Uint8Array(n); let c=0; for(let i=0;i<n;i++) if(pc.idx[i]===ci){m[i]=1;c++;} if(!c) return;
+      for(const b of guideBlocks(m,col,W,H,ppm,p.kind==="guideF"?1.5:3,tail())) blocks.push(Object.assign(b,{colorIdx:800+pi*10+ci,part:p.name})); });
+  }
   const allU=new Uint8Array(n); for(const p of parts){ const d=p.data.data; for(let i=0;i<n;i++) if(d[i*4+3]>=128) allU[i]=1; }
   // ノックダウン：全パーツを合わせた範囲を少し広げて、縦横の粗い格子
   S.kdUnion=null;
@@ -3853,13 +3906,13 @@ async function generateNui(){
   }
   const LPn={satW:0.4,satMax:5,pitch:P.pitch,runLen:P.runLen,minW:0.12,minLine:0.4,pathSm:1,minSW:Math.max(0.5,P.minSW),thinMode:"grow",extend:P.extend};
   // 塗りを隣へ広げる先は「後から縫うパーツ」の範囲だけ。先に縫ったパーツの上には乗せない
-  const laterU=S.nuiParts.map((_,k)=>{ const u=new Uint8Array(n); for(let j=k+1;j<S.nuiParts.length;j++){ const q=S.nuiParts[j]; if(!q.data) continue; const d=q.data.data; for(let i=0;i<n;i++) if(d[i*4+3]>=128) u[i]=1; } return u; });
+  const laterU=S.nuiParts.map((_,k)=>{ const u=new Uint8Array(n); for(let j=k+1;j<S.nuiParts.length;j++){ const q=S.nuiParts[j]; if(!q.data||isGuide(q.kind)) continue; const d=q.data.data; for(let i=0;i<n;i++) if(d[i*4+3]>=128) u[i]=1; } return u; });
   // 先に縫う線・サテンのパーツが実際に覆う範囲（太さ足し・引き補正のぶん広げる）
-  const lineCover=S.nuiParts.map(q=>{ if(!q.data||q.kind==="tatami"||q.kind==="run") return null; const u=new Uint8Array(n), d=q.data.data; for(let i=0;i<n;i++) if(d[i*4+3]>=128) u[i]=1;
+  const lineCover=S.nuiParts.map(q=>{ if(!q.data||q.kind==="tatami"||q.kind==="run"||isGuide(q.kind)) return null; const u=new Uint8Array(n), d=q.data.data; for(let i=0;i<n;i++) if(d[i*4+3]>=128) u[i]=1;
     const g=((q.wd||0)+(P.nuiPc||0))/2*ppm; if(g>0.5){ const d2=edt2(u,W,H); for(let i=0;i<n;i++) if(!u[i]&&d2[i]<=g*g) u[i]=1; } return u; });
   const earlyLine=S.nuiParts.map((_,k)=>{ let u=null; for(let j=0;j<k;j++){ const c=lineCover[j]; if(!c) continue; if(!u) u=new Uint8Array(n); for(let i=0;i<n;i++) if(c[i]) u[i]=1; } return u; });
   for(const [pi,p] of S.nuiParts.entries()){
-    if(!p.data) continue;
+    if(!p.data||isGuide(p.kind)) continue;
     busy(p.name+"を縫っています…"); await tick();
     const pc=partColors(p.data.data,n,ppm); if(!pc) continue;
     pc.col.forEach((col,ci)=>{
