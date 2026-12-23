@@ -668,7 +668,7 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
 
 <script>
 "use strict";
-const APP_VERSION="1.14.2", APP_DATE="2026-12-20";   // 更新したらここを変える
+const APP_VERSION="1.14.3", APP_DATE="2026-12-20";   // 更新したらここを変える
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const tick=()=>new Promise(r=>setTimeout(r,0));
 $("#ver").textContent="v"+APP_VERSION; $("#ver").title=APP_DATE;
@@ -1338,6 +1338,7 @@ function nuiSatinUnderlay(mask,color,W,H,ppm,startPt,vert){
   return out;
 }
 function shapeSatinBlocks(mask,color,W,H,ppm,O){
+  const mask0=mask;
   // 穴のない細長い形はレール方式で縫い、残りだけを中心線方式に回す
   const railOuts=[];
   { const ti=new Int32Array(W*H).fill(-1); for(let i=0;i<W*H;i++) if(mask[i]) ti[i]=0;
@@ -1351,6 +1352,49 @@ function shapeSatinBlocks(mask,color,W,H,ppm,O){
       while(q.length){ const i=q.pop(), x=i%w, y=(i/w)|0; for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const a=x+dx,b=y+dy; if(a>=0&&b>=0&&a<w&&b<h&&!cm[b*w+a]&&!bg[b*w+a]){bg[b*w+a]=1;q.push(b*w+a);} } }
       let hole=false; for(let i=0;i<w*h;i++) if(!cm[i]&&!bg[i]){hole=true;break;}
       let maxD=0; { const d=distTransform(cm,w,h); for(const v of d) if(v>maxD)maxD=v; }
+      // 太さがほぼ一定の線（髪の線・眉毛など）：分かれ目でだけ枝に分け、曲がり角は切らずに扇形に回って続けて縫う
+      {
+        const dd=distTransform(cm,w,h), sk=thin2(cm,w,h), sv=[];
+        for(let i=0;i<w*h;i++) if(sk[i]) sv.push(dd[i]);
+        sv.sort((a,b)=>a-b); const med=sv.length?sv[sv.length>>1]:0;
+        const uni=sv.length?sv.filter(v=>Math.abs(v-med)<=med*0.25+0.5).length/sv.length:0;   // 太さがそろっている割合
+        if(sv.length>6&&uni>=0.95&&maxD<=med*1.8+1){
+          const J=new Uint8Array(w*h); let nj=0;
+          for(let y=0;y<h;y++)for(let x=0;x<w;x++){ if(!sk[y*w+x]) continue; let k=0;
+            for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){ if(!dx&&!dy)continue; const a=x+dx,b=y+dy; if(a>=0&&b>=0&&a<w&&b<h&&sk[b*w+a])k++; }
+            if(k>=3){ J[y*w+x]=1; nj++; } }
+          let pieces=[];
+          if(!nj) pieces=[cm];
+          else {
+            const R=Math.max(2,med*2), dJ=edt2(J,w,h), jm=new Uint8Array(w*h), pi=new Int32Array(w*h).fill(-1);
+            for(let i=0;i<w*h;i++) if(cm[i]&&dJ[i]<=R*R) jm[i]=1; else if(cm[i]) pi[i]=0;
+            const PL=labelComponents(pi,w,h), lab=new Int32Array(w*h).fill(-1), q=[];
+            for(let i=0;i<w*h;i++) if(PL.comp[i]>=0){ lab[i]=PL.comp[i]; q.push(i); }
+            // 分かれ目の円は、近い枝に分けて少しずつ食い込ませる（すき間を作らない）
+            for(let h0=0;h0<q.length;h0++){ const i=q[h0], x=i%w, y=(i/w)|0;
+              for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const a=x+dx,b=y+dy, j=b*w+a; if(a>=0&&b>=0&&a<w&&b<h&&jm[j]&&lab[j]<0){ lab[j]=lab[i]; q.push(j); } } }
+            pieces=PL.list.map(c2=>{ const m2=new Uint8Array(w*h); let n2=0; for(let i=0;i<w*h;i++) if(lab[i]===c2.id){m2[i]=1;n2++;} return n2>=4?m2:null; }).filter(Boolean);
+          }
+          // 分かれ目のない輪っか（穴が残る枝）は、1か所だけ細く切って開いた線にする
+          const holeOf=m2=>{ const bg2=new Uint8Array(w*h), q2=[0]; bg2[0]=1;
+            while(q2.length){ const i=q2.pop(), x=i%w, y=(i/w)|0; for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const a=x+dx,b=y+dy; if(a>=0&&b>=0&&a<w&&b<h&&!m2[b*w+a]&&!bg2[b*w+a]){bg2[b*w+a]=1;q2.push(b*w+a);} } }
+            for(let i=0;i<w*h;i++) if(!m2[i]&&!bg2[i]) return true; return false; };
+          for(const pm of pieces){ if(!holeOf(pm)) continue;
+            let p0=-1; for(let i=0;i<w*h;i++) if(pm[i]&&sk[i]&&!J[i]){ p0=i; break; } if(p0<0) continue;
+            const px0=p0%w, py0=(p0/w)|0; let sxx=0,sxy=0,syy=0;
+            for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){ const a=px0+dx,b=py0+dy; if(a>=0&&b>=0&&a<w&&b<h&&sk[b*w+a]&&pm[b*w+a]){ sxx+=dx*dx; sxy+=dx*dy; syy+=dy*dy; } }
+            const th=0.5*Math.atan2(2*sxy,sxx-syy), tx=Math.cos(th), ty=Math.sin(th), lim=maxD+2;
+            for(let y=0;y<h;y++)for(let x=0;x<w;x++){ const i=y*w+x; if(!pm[i]) continue; const ux=x-px0, uy=y-py0;
+              if(Math.abs(ux*tx+uy*ty)<0.8&&Math.abs(-ux*ty+uy*tx)<=lim) pm[i]=0; } }
+          let okAll=pieces.length>0; const got=[];
+          for(const pm of pieces){ const r2=railSatinComp(pm,{x0,y0,w,h},ppm,toMM,O.dm,{grow:O.grow,noOpen:true}); if(r2&&r2.pts.length>=4) got.push([pm,r2]); }
+          if(got.length){
+            if(!rest) rest=mask.slice();
+            for(const [pm,r2] of got){ railOuts.push(r2.pts); for(let y=0;y<h;y++)for(let x=0;x<w;x++) if(pm[y*w+x]) rest[(y+y0)*W+(x+x0)]=0; }
+            continue;
+          }
+        }
+      }
       const r=hole?null:railSatinComp(cm,{x0,y0,w,h},ppm,toMM,O.dm,{grow:O.grow});
       if(r&&r.geo>4*maxD/ppm&&r.pts.length>=4){
         railOuts.push(r.pts);
@@ -1462,7 +1506,11 @@ function shapeSatinBlocks(mask,color,W,H,ppm,O){
       const d0=Math.hypot(o[0][0]-cur[0],o[0][1]-cur[1]), d1=Math.hypot(o[o.length-1][0]-cur[0],o[o.length-1][1]-cur[1]);
       if(d0<bd){bd=d0;bi=i;rev=false} if(d1<bd){bd=d1;bi=i;rev=true} });
     used[bi]=true; const o=rev?outs[bi].slice().reverse():outs[bi];
-    if(st.length) jm.push(st.length-1);
+    // 次の線がすぐそば(2mm以内)で、線の中を通って行けるなら、糸を切らずにそのまま続ける（分かれ目でつながった枝など）
+    const inside=(a,b)=>{ const d=Math.hypot(b[0]-a[0],b[1]-a[1]), k=Math.max(2,Math.ceil(d*ppm*2));
+      for(let t=0;t<=k;t++){ const x=Math.round((a[0]+(b[0]-a[0])*t/k+S.sizeMm/2)*ppm), y=Math.round((a[1]+(b[1]-a[1])*t/k+S.sizeMm/2)*ppm);
+        if(x<0||y<0||x>=W||y>=H) return false; let ok=false; for(let dy=-1;dy<=1&&!ok;dy++)for(let dx=-1;dx<=1;dx++){ const X=x+dx,Y=y+dy; if(X>=0&&Y>=0&&X<W&&Y<H&&mask0[Y*W+X]){ok=true;break;} } if(!ok) return false; } return true; };
+    if(st.length&&!(bd<=2.0&&inside(cur,o[0]))) jm.push(st.length-1);
     for(const p of o) st.push(p); cur=st[st.length-1];
   }
   return st.length>2?[{type:"line",color,colorIdx:-3,region:"textline",stitches:st,jumps:jm,mustCut:jm.slice()}]:[];
