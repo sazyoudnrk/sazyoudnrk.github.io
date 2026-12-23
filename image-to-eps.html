@@ -595,7 +595,7 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
       <h4>2. 色を決めて調整する</h4>
       <p>画像を選ぶと自動で減色してステッチを作ります。<b>塗り／線／縫わない</b> は「順番」タブで色ごとに切り替えます。絵の外側の色は自動で「背景」になり、外側だけ縫いません。違う色を背景にしたいときは、「順番」タブの⚙で「背景にする」をオンに。</p>
       <p>プレビューの下の<b>戻す／やり直す</b>で、設定・色の指定・縫う順・画像の差し替えを行き来できます（最大60手。ページを閉じると消えます）。</p>
-      <p><b>ぬいモード</b>（「画像・減色」タブで切り替え）：白目・目の塗り・目の輪郭・瞳孔・まぶた・ハイライト…と、パーツごとに同じキャンバスサイズの透過PNGを入れます。パーツごとに縫い方（タタミ／線サテン／髪＝走り縫いで1本なぞってからサテン／縦サテン／走り縫い）を選べ、上から順に縫います。縦サテンは上の縁から下の縁まで1本で縫い、設定より長い所はロング＆ショートで段に分けます。「型紙ガイド」パーツ（ガイド線：粗め3mm／細かめ1.5mm）は、型紙を切り出す目安の線を1本の走り縫いでなぞり、ほかのどれよりも先に縫います。毛足のある布用に、そのあとノックダウン（粗い格子）を絵の範囲の内側だけに縫います。線サテンは線の太り・細りに合わせて振り幅が変わります。</p>
+      <p><b>ぬいモード</b>（「画像・減色」タブで切り替え）：白目・目の塗り・目の輪郭・瞳孔・まぶた・ハイライト…と、パーツごとに同じキャンバスサイズの透過PNGを入れます。パーツごとに縫い方（タタミ／線サテン／髪＝走り縫いで1本なぞってからサテン／縦サテン／走り縫い）を選べ、上から順に縫います。縦サテンは上の縁から下の縁まで1本で縫い、設定より長い所はロング＆ショートで段に分けます。「型紙ガイド」パーツ（ガイド線：粗め3mm／細かめ1.5mm）は、型紙を切り出す目安の線を1本の走り縫いでなぞり、ほかのどれよりも先に縫います。毛足のある布用に、そのあとノックダウン（粗い格子）を塗りのパーツ（タタミ・縦サテン）の範囲の内側だけに縫います。線サテンは線の太り・細りに合わせて振り幅が変わります。</p>
       <p>プレビューは枠全体を表示します。文字や絵は<b>ドラッグで移動、2本指で拡大縮小</b>できます（文字に触れると文字、それ以外は絵が動く）。</p>
       <p>プレビューは上に固定されています。下のタブで設定を変えると、少し待って自動で作り直します。重いときは右上の<b>自動</b>を切り、変え終わってから<b>生成</b>を押してください。</p>
 
@@ -668,7 +668,7 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
 
 <script>
 "use strict";
-const APP_VERSION="1.14", APP_DATE="2026-12-20";   // 更新したらここを変える
+const APP_VERSION="1.14.2", APP_DATE="2026-12-20";   // 更新したらここを変える
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const tick=()=>new Promise(r=>setTimeout(r,0));
 $("#ver").textContent="v"+APP_VERSION; $("#ver").title=APP_DATE;
@@ -3706,7 +3706,7 @@ function drawPreview(){
 const NUI_KINDS={guideC:"ガイド線（粗め3mm）",guideF:"ガイド線（細かめ1.5mm）",tatami:"タタミ",line:"線サテン",hair:"髪（なぞり＋サテン）",vsatin:"縦サテン",run:"走り縫い（3重）"};
 // 縫う順：位置の基準になる白目→まぶた→下まつげを先に、厚くなる瞳は後に（縫い縮みでずれるのを防ぐ）
 const NUI_DEF=[["型紙ガイド","guideC"],["白目","tatami"],["まぶた","line"],["下まつげ","line"],["目の塗り","tatami"],["目の輪郭","line"],["瞳孔","vsatin"],
-  ["ハイライト","vsatin"],["口","run"],["眉毛","line"],["前髪","hair"]];
+  ["ハイライト","vsatin"],["口","run"],["眉毛","line"],["前髪","line"]];
 S.nui=false; S.nuiParts=NUI_DEF.map(([name,kind],i)=>({id:i,name,kind,img:null,dm:name==="目の輪郭"||name==="瞳孔"||name==="ハイライト"?1.6:name==="まぶた"?1.5:name==="目の塗り"||name==="白目"||name==="眉毛"?1.3:1,wd:name==="まぶた"||name==="瞳孔"||name==="ハイライト"?0.4:name==="眉毛"?0.6:0}));
 let nuiSeq=NUI_DEF.length;
 const nuiRef=()=>S.nuiParts.find(p=>p.img)?.img||null;
@@ -3720,7 +3720,7 @@ function renderNui(){
       `</span>`+
       `<select class="kd">${Object.entries(NUI_KINDS).map(([k,t])=>`<option value="${k}"${k===p.kind?" selected":""}>${t}</option>`).join("")}</select>`+
       `<button class="mv" ${i?"":"disabled"}>↑</button><button class="mv" ${i<S.nuiParts.length-1?"":"disabled"}>↓</button>`+
-      `<span class="opt"><select class="dm" title="サテンの密度">${[1,1.3,1.5,1.6,2,3].map(v=>`<option value="${v}"${v===(p.dm||1)?" selected":""}>密×${v}</option>`).join("")}</select>`+
+      `<span class="opt"><select class="dm" title="サテンの密度">${[0.5,0.6,0.7,0.8,0.9,1,1.3,1.5,1.6,2,3].map(v=>`<option value="${v}"${v===(p.dm||1)?" selected":""}>密×${v}</option>`).join("")}</select>`+
       `<select class="wd" title="線サテンの太さを足す">${[0,0.2,0.4,0.6,0.8].map(v=>`<option value="${v}"${v===(p.wd||0)?" selected":""}>太+${v}mm</option>`).join("")}</select></span>`;
     d.querySelector("input").addEventListener("change",async e=>{
       const f=e.target.files[0]; if(!f) return;
@@ -3883,8 +3883,9 @@ async function generateNui(){
   S.kdUnion=null;
   if(P.kd&&parts.length){
     busy("ノックダウンを作っています…"); await tick();
+    // ノックダウンは塗りのパーツ（タタミ・縦サテン）の下だけ。線のパーツは自分の下縫いで沈みを防ぐので要らない
     const u=new Uint8Array(n);
-    for(const p of parts){ const d=p.data.data; for(let i=0;i<n;i++) if(d[i*4+3]>=128) u[i]=1; }
+    for(const p of parts){ if(p.kind!=="tatami"&&p.kind!=="vsatin") continue; const d=p.data.data; for(let i=0;i<n;i++) if(d[i*4+3]>=128) u[i]=1; }
     // 絵の範囲を内側へ丸く縮めた所だけに縫う。外には出さない
     const R=Math.max(0.2,P.kdMg)*ppm, ki=new Int32Array(n).fill(-1), bg=new Uint8Array(n);
     for(let i=0;i<n;i++) bg[i]=u[i]?0:1;
