@@ -99,8 +99,12 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
 .drop .d{font-size:10.5px;color:var(--ink-2);line-height:1.4;margin-top:2px}
 .drop img{width:100%;height:46px;object-fit:contain;margin-top:8px;background:#fff;border-radius:5px}
 .drop input{display:none}
-.drop .clear{position:absolute;top:6px;right:8px;font-size:11px;color:var(--ink-2);
-  background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+.drop .clear{display:block;width:100%;min-height:36px;margin-top:6px;font-family:inherit;font-size:13px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:7px;cursor:pointer}
+.drop .clear[hidden]{display:none}
+.nuirow .del{min-height:36px;padding:0 12px;margin-left:auto;font-family:inherit;font-size:13px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:7px;cursor:pointer}
+#undoBar{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:55;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;padding:6px 6px 6px 16px;border-radius:12px;background:#1b2230;color:#fff;font-size:14px}
+#undoBar[hidden]{display:none}
+#undoBar button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:9px;background:#fff;color:#1b2230;font:inherit;font-weight:700;cursor:pointer}
 
 .body{padding:2px 14px 14px}
 
@@ -162,7 +166,7 @@ canvas#pv{width:100%;height:100%;display:block;touch-action:none}
 .nuirow{flex-wrap:wrap}
 .fit{display:flex;align-items:center;gap:4px}
 .fit input{width:70px;font-size:16px;padding:4px}
-.nuirow .opt{display:flex;gap:6px;flex-basis:100%;padding-left:52px}
+.nuirow .opt{display:flex;gap:6px;flex:1 1 auto;padding-left:52px}
 .nuirow .opt[hidden]{display:none}
 .nuirow .opt select{font-size:16px;max-width:120px;padding:2px}
 .nuirow .mv{width:30px;height:34px;flex:0 0 30px}
@@ -349,7 +353,17 @@ body.v2 .psdrow.cur{background:#e6ecf7}
   body.v2 .stage{grid-row:3}
 }
 @media(max-width:819px) and (max-height:740px){body.v2 .canvaswrap{width:min(100%,calc(var(--vh,100dvh)*var(--pv,.29)))}}
-#v2 .nuirow select,#v2 .nuirow .opt,#v2 .nuirow .mv{display:none}
+#v2 .nuirow .del{min-height:44px;font-size:14px;border-color:#b9c1cf;border-radius:10px}
+#v2 .drop .clear{min-height:44px}
+#v2 .duo .btn{padding:0 6px}
+#v2 .nuirow .mv,#v2 .nuirow.noimg .opt{display:none}
+#v2 .nuirow select{max-width:none;padding:0 6px;border:1px solid #b9c1cf}
+#v2 .nuirow .kd{flex:0 0 auto;width:150px}
+#v2 .nuirow .opt .dm{width:94px}
+#v2 .nuirow .opt .wd{width:118px}
+#v2 .nuirow .opt [hidden]{display:none!important}
+@media(min-width:600px){#v2 .nuirow .nm{flex:1 1 calc(100% - 590px)}#v2base{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:20px}#v2base .row{border-top:0}#v2fit{grid-column:1;grid-row:2}#v2 .nuirow .opt{flex:0 0 auto;padding:0}#v2 .nuirow .kd{width:180px}#v2 .nuirow .del{margin:0}}
+@media(min-width:820px){body.v2:not(.nostage) #v2base{display:block}body.v2:not(.nostage) #v2 .nuirow .nm{flex:1 1 calc(100% - 250px)}body.v2:not(.nostage) #v2 .nuirow .opt{flex:1 1 auto;padding-left:52px}body.v2:not(.nostage) #v2 .nuirow .del{margin-left:auto}}
 #v2 .nuirow:last-child{border-bottom:0}
 #v2 .box .body{padding:4px 0}
 #v2 .box .row:has(input[type=range]){flex-wrap:wrap;row-gap:0;padding:10px 0 4px}
@@ -362,6 +376,18 @@ body.v2 .psdrow.cur{background:#e6ecf7}
 #v2 .trio select:disabled{opacity:.45}
 #v2 .duo{display:flex;gap:8px;margin:0 0 12px}
 #v2 .duo .btn{flex:1}
+.tot{white-space:pre-line;color:var(--ink-2);font-size:12px;line-height:1.45}
+.tot:empty{display:none}
+.nuirow .tot{flex-basis:100%;padding-left:52px}
+#v2 p.tot{margin:0 0 6px;font-size:13px;color:var(--ink)}
+#v2base .row{display:flex!important;align-items:center;gap:10px}
+#v2base .lb{flex:0 0 64px}
+#v2base .lb small{display:none}
+#v2base .fit{flex:1;gap:10px;font-size:14px}
+#v2base .fit label{flex:1;display:flex;align-items:center;gap:6px;min-width:0}
+#v2base .fit input{flex:1;width:0;min-width:0;min-height:44px;box-sizing:border-box;padding:0 8px;border:1px solid #b9c1cf;border-radius:10px;background:#fff;color:var(--ink);font-size:16px;-moz-appearance:textfield}
+#v2base .fit input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+#v2base .seg{flex:1;margin:0}
 /* 仮の表示 */
 .orig{color:#8a4b00!important;font-size:12px;line-height:1.45}
 .orig:empty{display:none}
@@ -421,7 +447,7 @@ body.v2 .psdrow.cur{background:#e6ecf7}
       <input type="file" id="psdFile" hidden>
       <p class="hint">PSDなら、レイヤーごとの役割を後からまとめて選べる。透過PNGを1枚ずつ入れてもよい（キャンバスサイズはそろえる）。上から順に縫う（↑↓で入れ替え）。</p>
       <div id="nuiList"></div>
-      <div class="ordact"><button id="nuiAdd">＋ パーツを足す</button></div>
+      <div class="ordact"><button id="nuiAdd">＋ パーツを足す</button><button id="nuiClear">画像をすべて消す</button></div>
       <div class="row" style="display:block"><span class="lb">布の種類<small>縫い縮みの見込み。下の「重なり」と「引き補正」をまとめて変える</small></span>
         <div class="seg wide" id="fabSeg"><button data-f="knit">ボア・ニット</button><button data-f="plain">縮みにくい布</button></div></div>
       <div class="row"><span class="lb">隠れる塗りを残す幅<small>上のパーツで隠れる塗りは縫わずに抜く。縁からこの幅だけは残して、縮んでも下が見えないようにする。最大にすると抜かない</small></span>
@@ -468,18 +494,21 @@ body.v2 .psdrow.cur{background:#e6ecf7}
       <span class="d">完成イラスト</span>
       <img id="thFill" hidden>
       <input type="file" id="fFill" accept="image/*">
+      <button type="button" class="clear" aria-label="塗り画像を消す" hidden>消す</button>
     </label>
     <label class="drop" id="dropLine">
       <span class="t">線画</span>
       <span class="d">線だけ／透過可</span>
       <img id="thLine" hidden>
       <input type="file" id="fLine" accept="image/*">
+      <button type="button" class="clear" aria-label="線画を消す" hidden>消す</button>
     </label>
     <label class="drop" id="dropEdge">
       <span class="t">枠線</span>
       <span class="d">最後に縫う</span>
       <img id="thEdge" hidden>
       <input type="file" id="fEdge" accept="image/*">
+      <button type="button" class="clear" aria-label="枠線を消す" hidden>消す</button>
     </label>
   </div>
   <p class="hint" id="modeHint">塗り画像だけでも動く。</p>
@@ -848,6 +877,7 @@ body.v2 .psdrow.cur{background:#e6ecf7}
     </div>
   </section>
 </main>
+<div id="undoBar" role="status" hidden><span></span><button type="button">元に戻す</button></div>
 <nav id="steps" aria-label="手順">
   <button data-go="load">読み込む</button><button data-go="check">確認する</button><button data-go="edit">直す</button><button data-go="export">書き出す</button>
 </nav>
@@ -861,7 +891,7 @@ body.v2 .psdrow.cur{background:#e6ecf7}
     <button class="btn w" id="v2cfg">保存した設定を読み込む</button>
   </section>
   <section data-s="load" hidden>
-    <div data-m="nui"><h2>ぬいの顔を読み込む</h2><p class="lead">PSDを選ぶと、レイヤーごとにどのパーツか決められます。透過PNGを1枚ずつ入れてもかまいません。</p><div data-slot="psd"></div><div class="box" data-slot="nuilist"></div></div>
+    <div data-m="nui"><h2>ぬいの顔を読み込む</h2><p class="lead">PSDを選ぶと、レイヤーごとにどのパーツか決められます。透過PNGを1枚ずつ入れてもかまいません。</p><div data-slot="psd"></div><div data-slot="base1"><div class="box" id="v2base"><div class="row"><span class="lb">枠</span><div class="seg wide" id="v2hoop"><button data-h="80">80mm</button><button data-h="100">100mm</button></div></div><div class="row" id="v2fit"><span class="lb">仕上がり</span><span class="fit"><label>横<input type="number" id="v2fitW" min="3" max="100" step="0.1" inputmode="decimal"></label><label>縦<input type="number" id="v2fitH" min="3" max="100" step="0.1" inputmode="decimal"></label>mm</span></div></div></div><div class="box" data-slot="nuilist"></div></div>
     <div data-m="std"><div class="seg wide" id="v2sub" style="margin:0 0 12px"><button data-sub="img">絵</button><button data-sub="txt">文字</button></div>
       <div data-sub="img"><h2>絵を読み込む</h2><p class="lead">塗り画像1枚で縫えます。線画と枠線は、あれば足します。</p><div data-slot="drops"></div><div class="box" data-slot="quant"></div></div>
       <div data-sub="txt"><h2>文字を入れる</h2><p class="lead">絵があるときは、絵の上に重ねて縫います。</p><div class="box" data-slot="text"></div></div></div>
@@ -872,7 +902,7 @@ body.v2 .psdrow.cur{background:#e6ecf7}
     <details class="box"><summary><span>見え方を変える<small>布の色・渡り糸・元の絵</small></span></summary><div data-slot="view"></div></details>
   </section>
   <section data-s="edit" hidden>
-    <div data-m="nui"><div class="strip" id="v2strip" role="group" aria-label="パーツ（縫う順）"></div><div id="v2part"></div></div>
+    <div data-m="nui"><div class="strip" id="v2strip" role="group" aria-label="パーツ（縫う順）"></div><div id="v2part"></div><div data-slot="base2"></div></div>
     <div data-m="std"><h2>色ごとに直す</h2><p class="lead">行をタップすると、その色だけが濃く見えます。</p></div>
     <details class="box" id="v2ord"><summary><span>糸の色・糸切り・縫う順<small>色ごとに決める</small></span></summary><div data-slot="order"></div></details>
     <div data-slot="orderstd"></div>
@@ -881,6 +911,7 @@ body.v2 .psdrow.cur{background:#e6ecf7}
   <section data-s="detail" hidden>
     <div class="hd"><h2>くわしい設定</h2><span id="v2n"></span></div>
     <input type="search" id="v2q" aria-label="設定を探す" placeholder="設定を探す（例：重なり、糸切り）" autocomplete="off">
+    <div data-slot="base3"></div>
     <div id="v2groups"></div><p class="lead" id="v2none" hidden>見つかりません。別の言葉で探してください。</p>
   </section>
   <section data-s="export" hidden>
@@ -895,7 +926,7 @@ body.v2 .psdrow.cur{background:#e6ecf7}
 
 <script>
 "use strict";
-const APP_VERSION="1.18.1", APP_DATE="2026-12-24";   // 更新したらここを変える
+const APP_VERSION="1.21.0", APP_DATE="2026-12-25";   // 更新したらここを変える
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const tick=()=>new Promise(r=>setTimeout(r,0));
 $("#ver").textContent="v"+APP_VERSION; $("#ver").title=APP_DATE;
@@ -936,11 +967,17 @@ function fitApply(){
 }
 function fitAfterStats(){
   const s=S.stats; if(!s) return;
-  for(const [id,v] of [["#fitW",s.w],["#fitH",s.h]]){ const e=$(id); if(e&&document.activeElement!==e) e.value=v?v.toFixed(1):""; }
+  for(const [id,v] of [["#fitW",s.w],["#fitH",s.h],["#v2fitW",s.w],["#v2fitH",s.h]]){ const e=$(id); if(e&&document.activeElement!==e) e.value=v?v.toFixed(1):""; }
   if(FIT){ const cur=FIT.ax==="w"?s.w:s.h; if(Math.abs(cur-FIT.t)<=0.15||++FIT.n>3) FIT=null; else fitApply(); }
 }
 for(const [id,ax] of [["#fitW","w"],["#fitH","h"]]) $(id).addEventListener("change",e=>{
-  const t=parseFloat(e.target.value); if(!(t>0)) return; FIT={ax,t,n:0}; fitApply(); e.target.blur(); });
+  const s=S.stats, now=s&&(ax==="w"?s.w:s.h); let t=parseFloat(e.target.value); e.target.blur();
+  if(!(now>0)) return;
+  if(!(t>0)){ fitAfterStats(); return; }
+  // 枠より大きくすると絵が切れて大きさを合わせられないので、入る所で止める
+  const max=Math.floor((HOOP-2)*now/Math.max(s.w,s.h)*10)/10; if(t>max){ t=max; say(`${HOOP}mmの枠に余裕をもって入る、最大の${max}mmにしました`); }
+  FIT={ax,t,n:0}; fitApply(); if(!FIT) fitAfterStats(); });
+for(const id of ["fitW","fitH"]) $("#v2"+id).addEventListener("change",e=>{ const o=$("#"+id); o.value=e.target.value; e.target.blur(); o.dispatchEvent(new Event("change",{bubbles:true})); });
 bindRange("#pImgY","imgY",v=>v+"mm");
 bindRange("#pK","k",v=>v+"色");
 bindRange("#pQGap","qGap",v=>v);
@@ -1072,14 +1109,26 @@ function loadFile(file){
 function hookDrop(inputId,thumbId,dropId,slot){
   $(inputId).addEventListener("change",async e=>{
     const f=e.target.files[0]; if(!f)return;
-    const im=await loadFile(f);
-    S[slot]=im;
-    const t=$(thumbId); t.src=im.src; t.hidden=false;
-    $(dropId).classList.add("on");
-    updateModeHint();
-    S.newImg = slot==="imgFill" ? "all" : (S.newImg||"layer");
-    schedule(0,true);
+    e.target.value="";                       // 消したあと、同じ画像をもう一度選べるように
+    putImg(slot,await loadFile(f));
   });
+  $(dropId).querySelector(".clear").addEventListener("click",e=>{ e.preventDefault(); e.stopPropagation();
+    const old=S[slot]; if(!old) return; if(S.picking) setPicking(false);
+    putImg(slot,null); undoBar($(dropId).querySelector(".t").textContent+"を消しました",()=>putImg(slot,old)); });
+}
+const IMG_SLOTS={imgFill:["#thFill","#dropFill"],imgLine:["#thLine","#dropLine"],imgEdge:["#thEdge","#dropEdge"]};
+function showSlots(){ for(const [k,[th,dr]] of Object.entries(IMG_SLOTS)){ const im=S[k], t=$(th); t.hidden=!im; if(im) t.src=im.src; else t.removeAttribute("src"); $(dr).classList.toggle("on",!!im); $(dr).querySelector(".clear").hidden=!im; } }
+function putImg(slot,im){
+  S[slot]=im; showSlots(); updateModeHint();
+  S.newImg = slot==="imgFill" ? "all" : (S.newImg||"layer");
+  schedule(0,true);
+}
+/* 消したあと、しばらく「元に戻す」を出す */
+let undoTO=null;
+function undoBar(text,back){
+  clearTimeout(undoTO); const b=$("#undoBar"); b.querySelector("span").textContent=text; b.hidden=false;
+  const hide=()=>{ clearTimeout(undoTO); b.hidden=true; };
+  b.querySelector("button").onclick=()=>{ hide(); back(); }; undoTO=setTimeout(hide,8000);
 }
 hookDrop("#fFill","#thFill","#dropFill","imgFill");
 hookDrop("#fLine","#thLine","#dropLine","imgLine");
@@ -1089,6 +1138,7 @@ function updateModeHint(){
   t.push(S.imgLine ? "線画レイヤーの濃い部分を線として縫う。塗り画像から線を抜いてある場合は「線の下の塗り」を “塗り画像のまま使う” に。"
                    : "線として縫いたい色は「順番」タブで「線」にする。");
   if(S.imgEdge) t.push("枠線は他が全部終わったあと、いちばん最後に縫う。");
+  $("#nuiClear").disabled=!S.nuiParts.some(p=>p.img);
   $("#modeHint").textContent = t.join(" ").replace("「順番」タブ",uiReady&&V2.on?"「直す」":"「順番」タブ"); uiRefresh();
 }
 
@@ -1479,7 +1529,7 @@ function evenSatin(raw,opt){
     for(let i=1;i<sel.length-1;i++)for(const s of [0,1])for(const c of [0,1]) q[i][s][c]=(sel[i-1][s][c]+2*sel[i][s][c]+sel[i+1][s][c])/4;
     for(let i=0;i<sel.length;i++) sel[i]=q[i]; }
   const at=(pa,pb,w,ins)=>[pa[0]+(pb[0]-pa[0])/(w||1)*ins, pa[1]+(pb[1]-pa[1])/(w||1)*ins];
-  const pts=[], ctr=[], eA=[], eB=[], short=[0,0]; let wmax=0;
+  const pts=[], ctr=[], eA=[], eB=[], wr=[], ws=[], short=[0,0]; let wmax=0;
   sel.forEach(([pa,pb],k)=>{
     const wd=Math.hypot(pb[0]-pa[0],pb[1]-pa[1]); if(wd>wmax) wmax=wd;
     const ins=Math.min(0.03,wd/4)-(opt.grow||0)/2*Math.max(0.25,Math.min(1,wd/1.2));
@@ -1487,11 +1537,11 @@ function evenSatin(raw,opt){
     let cut=0;
     if(k>=2&&wd>0.9){ const p2=sel[k-2][s], d=Math.hypot(me[0]-p2[0],me[1]-p2[1]);
       if(d<opt.sp*1.1){ cut=[0,0.22,0.4][short[s]%3]*wd; if(d>opt.sp*0.6&&short[s]%3===2) cut=0; short[s]++; } else short[s]=0; }
-    pts.push(at(me,ot,wd,cut||ins));
+    pts.push(at(me,ot,wd,cut||ins)); wr.push(wd); ws.push(wd-2*ins);
     ctr.push([(pa[0]+pb[0])/2,(pa[1]+pb[1])/2]);
     const e=Math.min(0.35,wd*0.28); eA.push(at(pa,pb,wd,e)); eB.push(at(pb,pa,wd,e));
   });
-  pts.ctr=ctr; pts.eA=eA; pts.eB=eB; pts.wmax=wmax;
+  pts.ctr=ctr; pts.eA=eA; pts.eB=eB; pts.wmax=wmax; pts.wr=wr; pts.ws=ws;   // wr=元の線の幅、ws=縫う幅
   return {pts};
 }
 function railSatinComp(cm0,bx,ppm,toMm,dm,opt){ dm=dm||1; opt=opt||{};
@@ -4065,6 +4115,23 @@ const spBase=k=>k==="tatami"?P.dens:k==="vsatin"?P.pitch:0.2, spOf=p=>spBase(p.k
 const nearDm=v=>DM_LIST.reduce((a,b)=>Math.abs(b-v)<Math.abs(a-v)?b:a);
 S.nui=false; S.nuiParts=NUI_DEF.map(([name,kind],i)=>({id:i,name,kind,img:null,dm:name==="前髪"?0.6:1,wd:name==="まぶた"||name==="瞳孔"||name==="ハイライト"?0.4:name==="眉毛"?0.6:0}));
 let nuiSeq=NUI_DEF.length;
+/* 太さの合計。指定した太さに、布の縮みを見込んで自動で足す分（引き補正）も入れて見せる */
+const wKey=p=>[p.kind,p.wd||0,P.nuiPc,p.img&&p.img._n,P.sizeMm,P.nuiSm].join("/");
+const mm2=v=>String(Math.round(v*100)/100);
+function totNote(p){
+  if(!p.img||isGuide(p.kind)||p.kind==="run") return "";
+  if(p.kind==="tatami") return P.nuiTp?`布の補正で、縫う向きに合計+${mm2(P.nuiTp)}mm長く縫う`:"";
+  const w=p.wd||0, c=P.nuiPc, t=mm2(w+c);
+  if(p.kind==="vsatin") return `太さの合計：縦 太+${t}mm（指定${mm2(w)}＋布の補正${mm2(c)}）／横 太+${mm2(w)}mm`;
+  let r=`太さの合計：太+${t}mm（指定${mm2(w)}＋布の補正${mm2(c)}）`;
+  if(p._w&&p._w.k===wKey(p)&&p._w.r.length){ const md=a=>a.slice().sort((x,y)=>x-y)[a.length>>1], a=md(p._w.r), b=md(p._w.s);
+    r+=`\n縫い幅 約${b.toFixed(1)}mm（元の線${a.toFixed(1)}mm${b-a<w+c-0.1?"・細い線は控えめに足す":""}）`; }
+  return r;
+}
+function totals(){
+  $$("#nuiList .nuirow").forEach((d,i)=>{ const e=d.querySelector(".tot"), p=S.nuiParts[i]; if(e&&p) e.textContent=totNote(p); });
+  const e=$("#v2tot"), p=e&&S.nuiParts.find(q=>q.name===e.dataset.p); if(p) e.textContent=totNote(p);
+}
 /* ▼仮の表示：最初の初期値（v1.14.3）の何割か。初期値が決まったら「仮の表示」と書いた所をまとめて消す */
 const ORIG_DM={"型紙ガイド":1,"白目":1.3,"まぶた":1.5,"下まつげ":1,"目の塗り":1.3,"目の輪郭":1.6,"瞳孔":1.6,"ハイライト":1.6,"口":1,"眉毛":1.3,"前髪":1};
 const ORIG_WD={"まぶた":0.4,"瞳孔":0.4,"ハイライト":0.4,"眉毛":0.6};
@@ -4082,16 +4149,17 @@ const esc=t=>String(t).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
 function renderNui(){
   const el=$("#nuiList"); el.innerHTML="";
   S.nuiParts.forEach((p,i)=>{
-    const d=document.createElement("div"); d.className="nuirow";
+    const d=document.createElement("div"); d.className="nuirow"+(p.img?"":" noimg");
     d.innerHTML=`<label class="th${p.img?" on":""}" style="${p.img?`background-image:url(${p.img.src})`:""}"><input type="file" accept="image/*"></label>`+
       `<span class="nm">${esc(p.name)}<small>${p.img?(p.img._psd?esc(p.img._psd):p.img.width+"×"+p.img.height):"画像なし"}</small>`+
       `</span>`+
-      `<select class="kd">${Object.entries(NUI_KINDS).map(([k,t])=>`<option value="${k}"${k===p.kind?" selected":""}>${t}</option>`).join("")}</select>`+
+      `<select class="kd" aria-label="${esc(p.name)}の縫い方">${Object.entries(NUI_KINDS).map(([k,t])=>`<option value="${k}"${k===p.kind?" selected":""}>${t}</option>`).join("")}</select>`+
       `<button class="mv" ${i?"":"disabled"}>↑</button><button class="mv" ${i<S.nuiParts.length-1?"":"disabled"}>↓</button>`+
       `<span class="opt"><select class="dm" title="糸の濃さの割合">${DM_LIST.map(v=>`<option value="${v}"${v===(p.dm||1)?" selected":""}>密×${v}</option>`).join("")}</select>`+
-      `<select class="wd" title="線サテンの太さを足す">${[0,0.2,0.4,0.6,0.8].map(v=>`<option value="${v}"${v===(p.wd||0)?" selected":""}>太+${v}mm</option>`).join("")}</select></span>`+`<small class="orig"></small>`;   // small.orig は仮の表示
+      `<select class="wd" title="線サテンの太さを足す">${[0,0.2,0.4,0.6,0.8].map(v=>`<option value="${v}"${v===(p.wd||0)?" selected":""}>太+${v}mm</option>`).join("")}</select></span>`+(p.img?`<button class="del" aria-label="${esc(p.name)}の画像を消す">消す</button>`:"")+`<small class="tot"></small><small class="orig"></small>`;   // small.orig は仮の表示
     d.querySelector("input").addEventListener("change",async e=>{
       const f=e.target.files[0]; if(!f) return;
+      $("#undoBar").hidden=true;
       const im=await new Promise((ok,ng)=>{const x=new Image(); x.onload=()=>ok(x); x.onerror=ng; x.src=URL.createObjectURL(f);});
       im._n=++nuiSeq; p.img=im;
       const ref=S.nuiParts.find(q=>q.img&&q!==p);
@@ -4099,17 +4167,26 @@ function renderNui(){
       renderNui(); updateModeHint(); schedule(0,true);
     });
     const ks=d.querySelector("select.kd"), ds=d.querySelector("select.dm"), ws=d.querySelector("select.wd"), op=d.querySelector(".opt");
-    const vis=()=>{ d.querySelector(".orig").textContent=origNote(p); op.hidden=p.kind==="run"||isGuide(p.kind); ws.hidden=p.kind==="tatami"; };
+    const vis=()=>{ d.querySelector(".orig").textContent=origNote(p); d.querySelector(".tot").textContent=totNote(p); op.hidden=p.kind==="run"||isGuide(p.kind); ws.hidden=p.kind==="tatami"; };
     ks.addEventListener("change",e=>{ p.kind=e.target.value; vis(); schedule(0,true); });
     vis();
     ds.addEventListener("change",e=>{ p.dm=+e.target.value; vis(); schedule(0,true); });
     ws.addEventListener("change",e=>{ p.wd=+e.target.value; vis(); schedule(0,true); });
+    const del=d.querySelector(".del"); if(del) del.addEventListener("click",()=>clearNui([p],p.name+"の画像を消しました"));
     const [up,dn]=d.querySelectorAll(".mv");
     up.addEventListener("click",()=>{ S.nuiParts.splice(i-1,0,S.nuiParts.splice(i,1)[0]); renderNui(); schedule(0,true); });
     dn.addEventListener("click",()=>{ S.nuiParts.splice(i+1,0,S.nuiParts.splice(i,1)[0]); renderNui(); schedule(0,true); });
     el.appendChild(d);
   });
 }
+/* パーツの画像だけを消す。縫い方・割合・太さは残す。PSDから入れた物は、レイヤーの割り当ても外す */
+function clearNui(ps,text){
+  const old=ps.filter(p=>p.img).map(p=>[p,p.img,p.img._psd&&S.psd?S.psd.layers.filter(l=>l.role===p.name):[]]); if(!old.length) return;
+  const done=()=>{ renderNui(); updateModeHint(); schedule(0,true); };
+  for(const [p,,ls] of old){ p.img=null; ls.forEach(l=>l.role=""); }
+  done(); undoBar(text,()=>{ for(const [p,im,ls] of old){ p.img=im; ls.forEach(l=>l.role=p.name); } done(); });
+}
+$("#nuiClear").addEventListener("click",()=>clearNui(S.nuiParts,"画像をすべて消しました"));
 $("#nuiAdd").addEventListener("click",()=>{
   const name=prompt("パーツの名前","パーツ"+(S.nuiParts.length+1)); if(!name) return;
   S.nuiParts.push({id:nuiSeq++,name:name.slice(0,12),kind:"tatami",img:null,dm:1,wd:0}); renderNui();
@@ -4328,6 +4405,7 @@ bindRange("#pNuiTp","nuiTp",v=>v.toFixed(2)+"mm"); bindRange("#pNuiSm","nuiSm",v
 /* 仮の表示：最初の初期値から変えてある全体の設定 */
 for(const [id,o,u] of [["pNuiOv",0.3,"mm"],["pNuiIl",1,"mm"]]){ const e=$("#"+id), n=document.createElement("small"); n.className="orig"; e.closest(".row").querySelector(".lb").appendChild(n);
   const f=()=>n.textContent=`最初の初期値 ${o}${u}${wari(+e.value,o)}`; e.addEventListener("input",f); f(); }
+["pNuiPc","pNuiTp"].forEach(i=>$("#"+i).addEventListener("input",()=>totals()));
 /* 布の種類＝重なりと引き補正をまとめて入れるボタン */
 const FAB={knit:{pNuiKeep:1,pNuiOv:0.6,pNuiLap:0.2,pNuiPc:0.3,pNuiTp:0.4},plain:{pNuiKeep:0.6,pNuiOv:0.3,pNuiLap:0.1,pNuiPc:0.2,pNuiTp:0.2}};
 { const u=()=>{ const m=Object.keys(FAB).find(f=>Object.entries(FAB[f]).every(([id,v])=>Math.abs(+$("#"+id).value-v)<1e-6)); $$("#fabSeg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.f===m)); };
@@ -4453,7 +4531,7 @@ function satinUnder(o){
     const u=resample(o.eA,1.5).concat(resample(o.eB,1.5).reverse()); u.push(o.ctr[0].slice()); return u; }
   return resample(o.ctr,1.5).reverse();          // 細い線：中心を奥から手前へ
 }
-function flipSatin(o){ const r=o.slice().reverse(); for(const k of ["ctr","eA","eB"]) if(o[k]) r[k]=o[k].slice().reverse(); r.wmax=o.wmax; return r; }
+function flipSatin(o){ const r=o.slice().reverse(); for(const k of ["ctr","eA","eB"]) if(o[k]) r[k]=o[k].slice().reverse(); r.wmax=o.wmax; r.wr=o.wr; r.ws=o.ws; return r; }
 /* 一番大きい塊にくらべて小さすぎる切れ端を捨てる */
 function dropBits(m,W,H,rate){
   const ti=new Int32Array(W*H).fill(-1); for(let i=0;i<W*H;i++) if(m[i]) ti[i]=0;
@@ -4516,7 +4594,7 @@ async function generateNui(){
   }
   const LPn={satW:0.4,satMax:5,pitch:P.pitch,runLen:P.runLen,minW:0.12,minLine:0.4,pathSm:1,minSW:Math.max(0.5,P.minSW),thinMode:"grow",extend:P.extend};
   // 1) 縫うもの（パーツ×色）を縫う順に並べる
-  const plist=[], known=[];
+  const plist=[], known=[]; for(const p of S.nuiParts) p._w=null;
   for(const [pi,p] of S.nuiParts.entries()){
     if(!p.data||isGuide(p.kind)) continue;
     const pc=partColors(p.data.data,n,ppm); if(!pc) continue;
@@ -4631,7 +4709,7 @@ async function generateNui(){
             outs.forEach((o,i)=>{ for(const r of [false,true]){ const q=r?flipSatin(o):o, u=(P.nuiSu||kind==="hair")?satinUnder(q):null, e=(u||q)[0], d=Math.hypot(e[0]-here[0],e[1]-here[1]); if(d<d0){ d0=d;k=i;rev=r;U=u; } } });
             const o=rev?flipSatin(outs[k]):outs[k]; outs.splice(k,1);
             go((U||o)[0],40); if(U) put({type:"underlay",stitches:U});
-            if(U) first=false; put({type:"line",stitches:o.slice()}); cover(o); first=false; ls.satin++; here=tail();
+            if(U) first=false; put({type:"line",stitches:o.slice()}); if(o.wr) (p._w=p._w||{k:wKey(p),r:[],s:[]}).r.push(...o.wr), p._w.s.push(...o.ws); cover(o); first=false; ls.satin++; here=tail();
           }
         }
       }
@@ -4822,7 +4900,8 @@ async function rebuild(mode){
   running=true; clearTimeout(schedTO); schedTO=null;
   try{
     if(!hasSource()){
-      lastSig=""; S.idx=null; S.blocks=[]; S.groups=[]; S.offGroups=[]; S.offKeys.clear(); S.stats=null; renderOrder(); drawPreview();
+      lastSig=""; S.idx=null; S.blocks=[]; S.groups=[]; S.offGroups=[]; S.offKeys.clear(); S.stats=null; S.hi=null; S.hiPart=null; S.sel=null; renderOrder(); drawPreview();
+      if(!S.nui){ S.pal=[]; S.locks=[]; S.lineSet.clear(); S.skipSet.clear(); renderChips(); histButtons(); }
       $("#stat").innerHTML="<span>画像を選ぶか、文字を入れてください</span>";
       $("#btnG").disabled=true;
     }else{
@@ -4856,7 +4935,7 @@ async function rebuild(mode){
     }
     $("#btnG").classList.remove("need");
   }catch(e){ console.error(e); say("生成に失敗: "+(e&&e.message?e.message:e)); }
-  running=false; uiRefresh();
+  running=false; totals(); uiRefresh();
   if(again&&typeof again!=="string"&&sig()===lastSig&&!S.newImg) again=false;
   if(!again&&!HIST.busy){ commit(); if(HIST.want){ const w=Math.sign(HIST.want); HIST.want-=w; travel(w); } }
   if(again){ const m=again; again=false; if(typeof m==="string"||$("#auto").checked) rebuild(typeof m==="string"?m:undefined); else $("#btnG").classList.add("need"); }
@@ -4907,8 +4986,10 @@ $("#btnG").addEventListener("click",()=>rebuild());
 $("#auto").addEventListener("change",()=>{ if($("#auto").checked&&$("#btnG").classList.contains("need")) schedule(0); });
 {
   const own=e=>e.target.id && CFG_IDS.includes(e.target.id) && e.target.id!=="pLock" && e.target.id!=="pTrimPol";
-  $("#panel").addEventListener("input",e=>{ if(own(e)&&S.drag&&!S.dragHold){ S.drag=null; } if(own(e)) schedule(e.target.id==="pTxt"?600:450); });
-  $("#panel").addEventListener("change",e=>{ if(own(e)) schedule(60); });
+  for(const box of [$("#panel"),$("#v2")]){      // 新UIでは部品が #v2 へ移るので、両方で見張る
+  box.addEventListener("input",e=>{ if(own(e)&&S.drag&&!S.dragHold){ S.drag=null; } if(own(e)) schedule(e.target.id==="pTxt"?600:450); });
+  box.addEventListener("change",e=>{ if(own(e)) schedule(60); });
+  }
 }
 /* ---------------- 戻す・やり直す ----------------
    設定・色の指定・縫う順・画像をまとめて1つの状態として覚える。
@@ -4925,14 +5006,14 @@ function snapshot(){
   return {base:S.base,v,m,preset:on?on.dataset.p:"",note:$("#presetNote").textContent,sig:S.base.id+JSON.stringify([v,m])};
 }
 function commit(){
-  if(HIST.busy||running||!S.idx||!hasSource()) return;
+  if(HIST.busy||running||FIT||!S.idx||!hasSource()) return;   // 大きさを合わせている途中は記録しない
   const h=snapshot(); if(HIST.pos>=0&&HIST.list[HIST.pos].sig===h.sig) return;
   HIST.list.length=HIST.pos+1; HIST.list.push(h);
   while(HIST.list.length>60 || new Set(HIST.list.map(x=>x.base)).size>6) HIST.list.shift();   // メモリを使いすぎない
   HIST.pos=HIST.list.length-1; histButtons();
 }
 function histButtons(){
-  $("#undoBtn").disabled = HIST.pos<=0; $("#redoBtn").disabled = HIST.pos>=HIST.list.length-1;
+  $("#undoBtn").disabled = HIST.pos<0 || HIST.pos===0&&(S.nui||hasSource()); $("#redoBtn").disabled = HIST.pos>=HIST.list.length-1;
 }
 function whatChanged(a,b){
   if(a.base.imgFill!==b.base.imgFill||a.base.imgLine!==b.base.imgLine||a.base.imgEdge!==b.base.imgEdge) return "画像";
@@ -4957,7 +5038,7 @@ async function travel(d){
   clearTimeout(schedTO); schedTO=null;
   if(running||HIST.busy){ HIST.want+=d; again=false; return; }
   commit();                                  // まだ記録していない変更も、やり直せるように残す
-  const to=HIST.pos+d; if(to<0||to>=HIST.list.length) return;
+  const to=d<0&&!S.nui&&!hasSource()?HIST.pos:HIST.pos+d; if(to<0||to>=HIST.list.length) return;
   const from=HIST.list[HIST.pos], h=HIST.list[to]; HIST.pos=to; HIST.busy=true;
   for(const [id,val] of Object.entries(h.v)){
     const e=$("#"+id); if((e.type==="checkbox"?e.checked:e.value)===val) continue;
@@ -4973,9 +5054,7 @@ async function travel(d){
     userOrder:m.order?m.order.slice():null,lineColorFix:m.lf?m.lf.slice():null,edgeColorFix:m.ef?m.ef.slice():null,
     hi:null,cfgOpen:null,threadOpen:null});
   S.selByColor.clear();
-  for(const [im,th,dr] of [["imgFill","#thFill","#dropFill"],["imgLine","#thLine","#dropLine"],["imgEdge","#thEdge","#dropEdge"]]){
-    $(th).hidden=!S[im]; if(S[im]) $(th).src=S[im].src; $(dr).classList.toggle("on",!!S[im]);
-  }
+  showSlots();
   updateModeHint(); renderChips();
   $$("#presets button").forEach(x=>x.classList.toggle("on",x.dataset.p===h.preset)); $("#presetNote").textContent=h.note;
   histButtons();
@@ -5065,7 +5144,7 @@ const V2=(()=>{
   const move=(el,to)=>{ if(!el||!to) return; const m=document.createComment("v2"); el.before(m); moved.push([el,m]); to.appendChild(el); };
   const GROUPS=[
     ["おまかせの設定","線と塗りの調子をまとめて選ぶ","std",["@presets"]],
-    ["布と縮み","隙間が開くとき","nui",["@fabSeg","pNuiKeep","pNuiOv","pNuiLap","pNuiTp","pNuiPc","pNuiIl"]],
+    ["布と縮み","隙間が開くとき","nui",["pNuiKeep","pNuiOv","pNuiLap","pNuiTp","pNuiPc","pNuiIl"]],
     ["サテン","線のガタつきや長い針目が気になるとき","nui",["pNuiSm","pLsMax","pNuiSu"]],
     ["塗り","向き・濃さ・針目を変えるとき","",["pNuiAng*nui","pDens","pAng*std","pPca*std","pLen","pUL","pULMin","pULC*std","pULIn*std","pMinA*std","pMinFW*std","pSm*std","pUnder*std"]],
     ["線","線の太さや細かい線を直すとき","",["pUseLine*std","pLTh*std","pSatW*std","pSatMax*std","pPitch","pRun","pThinMode*std","pMinSW","pExt","pMinW*std","pMinL*std","pSmooth*std"]],
@@ -5079,6 +5158,7 @@ const V2=(()=>{
     d.innerHTML=`<summary><span>${n}<small>${h}</small></span><span class="cnt"></span></summary><div></div>`; gbox.appendChild(d); });
   function build(){
     move($(".psdact"),slot("psd")); move($("#nuiList"),slot("nuilist")); move($("#nuiAdd").closest(".ordact"),slot("nuilist"));
+    move($("#fabSeg").closest(".row"),$("#v2base"));
     move($(".drops"),slot("drops")); move($("#modeHint"),slot("drops"));
     move($("#qSeg").closest(".row"),slot("quant")); move(rowOf("pK"),slot("quant")); move($("#chips").closest(".row"),slot("quant")); move($("#btnQ").closest(".ordact"),slot("quant"));
     move($('.tabp[data-t="text"] .body'),slot("text"));
@@ -5089,7 +5169,7 @@ const V2=(()=>{
     move(rowOf("expName"),slot("name")); move($("#pesInfo"),slot("pesinfo")); move($("#pesInfo-ios"),slot("pesinfo"));
     move($("#cfgOut").closest(".ordact"),slot("cfg"));
     GROUPS.forEach(([,,m,ids],i)=>{ const to=gbox.children[i].lastElementChild;
-      ids.forEach(q=>{ const [id,only]=q.split("*"), el=id==="@presets"?$("#presets"):id==="@fabSeg"?$("#fabSeg").closest(".row"):rowOf(id); if(only) el.dataset.only=only; move(el,to); }); });
+      ids.forEach(q=>{ const [id,only]=q.split("*"), el=id==="@presets"?$("#presets"):rowOf(id); if(only) el.dataset.only=only; move(el,to); }); });
   }
   function unbuild(){ for(const [el,m] of moved.reverse()){ m.replaceWith(el); if(el.dataset) delete el.dataset.only; el.hidden=el.id==="psdAgain"?el.hidden:false; } moved=[]; }
   const vis=el=>!el.dataset.only||el.dataset.only===(S.nui?"nui":"std");
@@ -5144,12 +5224,14 @@ const V2=(()=>{
     el.innerHTML=`<div class="trio"><label>縫い方<select id="v2kd">${Object.entries(NUI_KINDS).map(([k,t])=>`<option value="${k}"${k===p.kind?" selected":""}>${t}</option>`).join("")}</select></label>
       <label>割合<select id="v2dm" ${sp?"":"disabled"}>${sp?opt(DM_LIST,p.dm||1,x=>"密×"+x):"<option>—</option>"}</select></label>
       <label>太さ<select id="v2wd" ${wd?"":"disabled"}>${wd?opt(WD_LIST,p.wd||0,x=>"太+"+x+"mm"):"<option>—</option>"}</select></label></div>
+      <p class="tot" id="v2tot" data-p="${esc2(p.name)}">${esc2(totNote(p))}</p>
       <p class="orig" id="v2orig">${esc2(origNote(p))}</p>
-      <div class="duo"><button class="btn" data-mv="-1" ${i?"":"disabled"}>先に縫う</button><button class="btn" data-mv="1" ${i<ps.length-1?"":"disabled"}>後に縫う</button></div>`;
+      <div class="duo"><button class="btn" data-mv="-1" ${i?"":"disabled"}>先に縫う</button><button class="btn" data-mv="1" ${i<ps.length-1?"":"disabled"}>後に縫う</button><button class="btn" id="v2del">画像を消す</button></div>`;
     el.querySelectorAll("[data-mv]").forEach(b=>b.addEventListener("click",()=>{ const o=ps[i+ +b.dataset.mv], a=S.nuiParts; if(!o) return; const at=a.indexOf(o); a.splice(a.indexOf(p),1); a.splice(at,0,p); renderNui(); drawParts(); schedule(0,true); }));
+    $("#v2del").addEventListener("click",()=>clearNui([p],p.name+"の画像を消しました"));
     $("#v2kd").addEventListener("change",e=>{ p.kind=e.target.value; renderNui(); drawParts(); schedule(0,true); });
     $("#v2dm").addEventListener("change",e=>{ p.dm=+e.target.value; $("#v2orig").textContent=origNote(p); renderNui(); schedule(0,true); });
-    $("#v2wd").addEventListener("change",e=>{ p.wd=+e.target.value; $("#v2orig").textContent=origNote(p); renderNui(); schedule(0,true); });
+    $("#v2wd").addEventListener("change",e=>{ p.wd=+e.target.value; totals(); $("#v2orig").textContent=origNote(p); renderNui(); schedule(0,true); });
     hi();
   }
   function hi(){ const w=on&&cur==="edit"&&S.nui&&S.blocks.some(b=>b.part===part)?part:null; if(S.hiPart!==w){ S.hiPart=w; drawPreview(); } }
@@ -5190,6 +5272,8 @@ const V2=(()=>{
     $$("#steps button").forEach((b,i)=>{ if(i===at) b.setAttribute("aria-current","step"); else b.removeAttribute("aria-current"); b.classList.toggle("done",i<at); });
     if($(".stage").hidden===stage) $(".stage").hidden=!stage; document.body.classList.toggle("nostage",!stage);
     const ob=slot("order").firstElementChild||slot("orderstd").firstElementChild, to=slot(S.nui?"order":"orderstd"); if(ob&&ob.parentElement!==to) to.appendChild(ob); $("#v2ord").hidden=!S.nui;
+    // 枠・仕上がりの大きさ・布は、読み込む・直す・くわしい設定のどこからでも選べる
+    { const b=$("#v2base"), to=slot(cur==="edit"?"base2":cur==="detail"?"base3":"base1"); if(b.parentElement!==to) to.appendChild(b); b.hidden=!S.nui; for(const i of ["#v2fitW","#v2fitH"]){ $(i).disabled=!S.blocks.length; if(!S.blocks.length) $(i).value=""; } $$("#v2hoop button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.h===$("#pHoop").value)); }
     $("#v2resume").hidden=!has();
     if(cur==="check") drawCheck(); if(cur==="edit"&&S.nui&&!root.querySelector("#v2part select:focus")) drawParts(); if(cur==="export") drawCols(); if(cur==="detail") filter();
     foot(); hi();
@@ -5208,6 +5292,8 @@ const V2=(()=>{
   $("header h1").addEventListener("click",()=>{ if(on) go("home"); });
   $$("#v2 [data-start]").forEach(b=>b.addEventListener("click",()=>{ const k=b.dataset.start, nui=k==="nui"; if(nui!==S.nui) setMode(nui?"nui":"std"); if(!nui) sub=k==="txt"?"txt":"img"; go("load"); }));
   $$("#v2sub button").forEach(b=>b.addEventListener("click",()=>{ if(S.picking) setPicking(false); sub=b.dataset.sub; draw(); }));
+  $$("#v2hoop button").forEach(b=>b.addEventListener("click",()=>{ const h=$("#pHoop"); if(h.value===b.dataset.h) return; h.value=b.dataset.h; h.dispatchEvent(new Event("change",{bubbles:true})); draw(); }));
+  $("#pHoop").addEventListener("change",()=>refresh());
   $("#v2resume").addEventListener("click",()=>go("check")); $("#v2cfg").addEventListener("click",()=>$("#cfgIn").click());
   $("#v2more").addEventListener("click",()=>detail(S.nui?"布と縮み":"おまかせの設定")); $("#v2q").addEventListener("input",filter);
   $("#psdGo").addEventListener("click",()=>{ if(on) go("check"); });
